@@ -1,8 +1,6 @@
-import { spawnSync } from "node:child_process";
-import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { careerOpsRoot, rootScript } from "@/lib/career-ops";
+import { pathToFileURL } from "node:url";
+import { careerOpsRoot } from "@/lib/career-ops";
 
 export type CvPreviewStats = {
   summary: boolean;
@@ -15,38 +13,21 @@ export type CvPreviewStats = {
 
 export type CvPreviewResult = { html: string; template: string; stats?: CvPreviewStats };
 
-/** Render cv markdown to HTML via the root cv-md-preview.mjs CLI (avoids Next bundler dynamic import). */
-export function renderCvPreviewHtml(opts: {
+/** Render CV markdown to HTML in-process for the web preview route. */
+export async function renderCvPreviewHtml(opts: {
   markdown: string;
   template?: string;
   pageFormat?: "a4" | "letter";
   style?: Record<string, string>;
-}): CvPreviewResult {
-  const tmp = path.join(os.tmpdir(), `co-cv-preview-${process.pid}-${Date.now()}.md`);
-  fs.writeFileSync(tmp, opts.markdown, "utf8");
-  try {
-    const args = [rootScript("cv-md-preview"), "--json", "--file", tmp];
-    if (opts.template) args.push("--template", opts.template);
-    if (opts.pageFormat) args.push("--page-format", opts.pageFormat);
-    if (opts.style && Object.keys(opts.style).length > 0) {
-      args.push("--style-json", JSON.stringify(opts.style));
-    }
-    const r = spawnSync(process.execPath, args, {
-      cwd: careerOpsRoot(),
-      encoding: "utf8",
-      maxBuffer: 8 * 1024 * 1024,
-    });
-    if (r.status !== 0) {
-      throw new Error(r.stderr?.trim() || r.stdout?.trim() || "CV preview render failed");
-    }
-    const parsed = JSON.parse(r.stdout.trim()) as CvPreviewResult;
-    if (!parsed.html) throw new Error("CV preview returned empty HTML");
-    return parsed;
-  } finally {
-    try {
-      fs.unlinkSync(tmp);
-    } catch {
-      /* ignore */
-    }
-  }
+}): Promise<CvPreviewResult> {
+  const rendererUrl = pathToFileURL(path.join(careerOpsRoot(), "cv-md-preview.mjs")).href;
+  const { renderCvPreview } = await import(rendererUrl);
+  const result = renderCvPreview(opts.markdown, {
+    template: opts.template,
+    pageFormat: opts.pageFormat,
+    style: opts.style,
+    profilePath: process.env.CAREER_OPS_PROFILE || `${careerOpsRoot()}/config/profile.yml`,
+  }) as CvPreviewResult;
+  if (!result.html) throw new Error("CV preview returned empty HTML");
+  return { html: result.html, template: result.template, stats: result.stats };
 }

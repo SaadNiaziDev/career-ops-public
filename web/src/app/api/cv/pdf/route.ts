@@ -46,12 +46,12 @@ export async function POST(req: Request) {
 
   let html: string;
   try {
-    html = renderCvPreviewHtml({
+    html = (await renderCvPreviewHtml({
       markdown: md,
       template: sanitizeCvTemplate(body.template) ?? undefined,
       pageFormat,
       style: sanitizeCvStyle(body.style) as Record<string, string>,
-    }).html;
+    })).html;
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "render failed" }, { status: 500 });
   }

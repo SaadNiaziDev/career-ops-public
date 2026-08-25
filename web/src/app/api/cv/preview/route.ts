@@ -40,7 +40,7 @@ export async function POST(req: Request) {
   if ("error" in resolved) return NextResponse.json({ error: resolved.error }, { status: resolved.status });
 
   try {
-    const result = renderCvPreviewHtml({
+    const result = await renderCvPreviewHtml({
       markdown: resolved.md,
       template: sanitizeCvTemplate(body.template) ?? undefined,
       pageFormat: sanitizeCvPageFormat(body.pageFormat) ?? readCvSettings().pageFormat,
@@ -70,7 +70,7 @@ export async function GET(req: Request) {
   }) as Record<string, string>;
 
   try {
-    const result = renderCvPreviewHtml({
+    const result = await renderCvPreviewHtml({
       markdown: resolved.md,
       template: sanitizeCvTemplate(url.searchParams.get("template")) ?? undefined,
       pageFormat: sanitizeCvPageFormat(url.searchParams.get("page")) ?? readCvSettings().pageFormat,
