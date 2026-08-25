@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import { execSync } from "node:child_process";
 
 // The WEB build's own version + channel (NOT the user's data checkout) — read from
 // the repo's VERSION (parent of the web/ cwd). The channel is derived from a
@@ -24,11 +23,27 @@ function readVersion(): string {
 }
 
 function shortSha(): string {
+  const root = path.resolve(process.cwd(), "..");
+  const gitDir = path.join(root, ".git");
   try {
-    return execSync("git rev-parse --short HEAD", { cwd: process.cwd(), stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+    const head = fs.readFileSync(path.join(gitDir, "HEAD"), "utf8").trim();
+    if (/^[0-9a-f]{40}$/i.test(head)) return head.slice(0, 7);
+    const ref = head.match(/^ref:\s+(.+)$/)?.[1];
+    if (!ref) return "";
+    const loose = path.join(gitDir, ref);
+    try {
+      return fs.readFileSync(loose, "utf8").trim().slice(0, 7);
+    } catch {
+      const packed = fs.readFileSync(path.join(gitDir, "packed-refs"), "utf8");
+      for (const line of packed.split("\n")) {
+        const [sha, packedRef] = line.trim().split(/\s+/);
+        if (packedRef === ref && /^[0-9a-f]{40}$/i.test(sha)) return sha.slice(0, 7);
+      }
+    }
   } catch {
     return "";
   }
+  return "";
 }
 
 function webVersion(): string {
