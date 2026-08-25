@@ -1,8 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
 import yaml from "js-yaml";
-import { careerOpsRoot, rootScript } from "@/lib/career-ops";
+import { careerOpsRoot } from "@/lib/career-ops";
 import { atomicWriteWithBackup } from "@/lib/core/safe-write";
 import { DEFAULT_CV_SOURCE, resolveCvSource } from "@/lib/cv/sources";
 import { DEFAULT_PAGE_FORMAT, type CvPageFormat } from "@/lib/cv/page";
@@ -64,12 +63,12 @@ function cvBlock(profile: Record<string, unknown>): Record<string, unknown> {
   return cv && typeof cv === "object" && !Array.isArray(cv) ? ({ ...(cv as Record<string, unknown>) }) : {};
 }
 
-// The CLI listing costs a node spawn and the template set changes only when files
-// on disk do — cache it briefly so live preview keystrokes don't fork per request.
+// The template set changes only when files on disk do — cache it briefly so live
+// preview keystrokes do not rescan the templates directory per request.
 const TEMPLATE_TTL_MS = 30_000;
 let templateCache: { at: number; templates: CvTemplate[] } | null = null;
 
-/** Templates shipped in `templates/` (+ user overrides), via the root CLI. */
+/** Templates shipped in `templates/` (+ user overrides). */
 export function listCvTemplates(): CvTemplate[] {
   if (templateCache && Date.now() - templateCache.at < TEMPLATE_TTL_MS) return templateCache.templates;
   const templates = loadCvTemplates();
@@ -79,21 +78,46 @@ export function listCvTemplates(): CvTemplate[] {
 
 function loadCvTemplates(): CvTemplate[] {
   const fallback: CvTemplate[] = [{ name: "standard", displayName: "Standard" }];
-  const r = spawnSync(process.execPath, [rootScript("cv-templates"), "list", "cv"], {
-    cwd: careerOpsRoot(),
-    encoding: "utf8",
-    maxBuffer: 1024 * 1024,
-  });
-  if (r.status !== 0 || !r.stdout?.trim()) return fallback;
   try {
-    const parsed = JSON.parse(r.stdout) as unknown;
-    if (!Array.isArray(parsed)) return fallback;
-    const templates = parsed
-      .filter((t): t is CvTemplate => !!t && typeof t === "object" && typeof (t as CvTemplate).name === "string")
-      .map((t) => ({ name: t.name, displayName: t.displayName || t.name }));
+    const dir = path.join(careerOpsRoot(), "templates");
+    const templates = fs
+      .readdirSync(dir)
+      .map((file) => {
+        const m = file.match(/^cv-template(?:\.([a-z0-9-]+))?\.html$/);
+        if (!m) return null;
+        const name = m[1] || "standard";
+        const meta = parseTemplateMeta(path.join(dir, file));
+        return { name, displayName: meta.name || prettifyTemplateName(name) };
+      })
+      .filter((t): t is CvTemplate => Boolean(t))
+      .sort((a, b) => a.name.localeCompare(b.name));
     return templates.length ? templates : fallback;
   } catch {
     return fallback;
+  }
+}
+
+function prettifyTemplateName(name: string): string {
+  return name
+    .split("-")
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+function parseTemplateMeta(file: string): Record<string, string> {
+  try {
+    const text = fs.readFileSync(file, "utf8");
+    const block = text.match(/<!--\s*career-ops-template\s*([\s\S]*?)-->/);
+    if (!block) return {};
+    const meta: Record<string, string> = {};
+    for (const line of block[1].split(/\r?\n/)) {
+      const kv = line.match(/^\s*([a-zA-Z_]+)\s*:\s*(.+?)\s*$/);
+      if (kv) meta[kv[1].toLowerCase()] = kv[2];
+    }
+    return meta;
+  } catch {
+    return {};
   }
 }
 
