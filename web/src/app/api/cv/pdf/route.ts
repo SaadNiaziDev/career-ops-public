@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { careerOpsRoot, rootScript } from "@/lib/career-ops";
+import { pathToFileURL } from "node:url";
+import { careerOpsRoot } from "@/lib/career-ops";
 import { readCvSource, resolveCvSource, DEFAULT_CV_SOURCE } from "@/lib/cv/sources";
 import { renderCvPreviewHtml } from "@/lib/cv/preview";
 import { readCvSettings, sanitizeCvPageFormat, sanitizeCvStyle, sanitizeCvTemplate } from "@/lib/cv/settings";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 // Blueprint S08 — the full preview exports from the LIVE buffer, so a PDF can be
 // generated with unsaved edits in the editor. Same render path as the studio
-// preview, then Playwright headless via the root generate-pdf.mjs.
+// preview, then Playwright headless through the shared PDF renderer.
 
 const MAX_BYTES = 200_000;
 
@@ -61,18 +61,17 @@ export async function POST(req: Request) {
   const pdfPath = path.join(os.tmpdir(), `co-cv-${stamp}.pdf`);
   try {
     fs.writeFileSync(htmlPath, html, "utf8");
-    const r = spawnSync(
-      process.execPath,
-      [rootScript("generate-pdf"), htmlPath, pdfPath, `--format=${pageFormat}`],
-      { cwd: careerOpsRoot(), encoding: "utf8", maxBuffer: 8 * 1024 * 1024 },
-    );
-    if (r.status !== 0 || !fs.existsSync(pdfPath)) {
-      const detail = (r.stderr || r.stdout || "").trim().split("\n").slice(-3).join(" ");
-      return NextResponse.json(
-        { error: detail || "PDF generation failed — is Playwright installed?" },
-        { status: 500 },
-      );
-    }
+    const pdfModuleUrl = pathToFileURL(path.join(careerOpsRoot(), "generate-pdf.mjs")).href;
+    const { normalizeTextForATS, renderHtmlToPdf, validateCvSectionOrder } = await import(pdfModuleUrl);
+    validateCvSectionOrder(html, md);
+    html = normalizeTextForATS(html).html;
+    await renderHtmlToPdf(html, pdfPath, {
+      format: pageFormat,
+      baseDir: path.dirname(htmlPath),
+      inputPath: htmlPath,
+      skipManifest: true,
+    });
+    if (!fs.existsSync(pdfPath)) return NextResponse.json({ error: "PDF generation failed" }, { status: 500 });
     const buf = fs.readFileSync(pdfPath);
     return new Response(new Uint8Array(buf), {
       headers: {
