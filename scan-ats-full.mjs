@@ -142,7 +142,7 @@ const USAGE = `Usage:
   node scan-ats-full.mjs --md-out <dir>       # also write a dated markdown digest to <dir>
   node scan-ats-full.mjs --help               # print this usage block and exit`;
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const args = argv.slice(2);
 
   if (args.includes('--help') || args.includes('-h')) {
@@ -439,23 +439,23 @@ async function filterLive(offers) {
 
 // ── Main ────────────────────────────────────────────────────────────
 
-async function main() {
-  const opts = parseArgs(process.argv);
+export async function runReverseScan(rawOpts, io = {}) {
+  const opts = { ...rawOpts };
   const cutoff = Date.now() - opts.sinceDays * 86_400_000;
   // In --json mode, stdout is reserved for the single machine-readable result,
   // so every human-facing line goes to stderr instead.
-  const log = opts.json ? (...a) => console.error(...a) : (...a) => console.log(...a);
-  const progress = (s) => { if (!opts.json) process.stdout.write(s); };
+  const log = io.log || (opts.json ? (...a) => console.error(...a) : (...a) => console.log(...a));
+  const error = io.error || ((...a) => console.error(...a));
+  const progress = io.progress || ((s) => { if (!opts.json) process.stdout.write(s); });
 
   if (!existsSync(PORTALS_PATH)) {
-    console.error('Error: portals.yml not found. Run onboarding first — the reverse scan reuses its title_filter/location_filter.');
-    process.exit(1);
+    throw new Error('portals.yml not found. Run onboarding first - the reverse scan reuses its title_filter/location_filter.');
   }
   const config = yaml.load(readFileSync(PORTALS_PATH, 'utf-8'));
   const titleFilter = buildTitleFilter(config?.title_filter);
   const locationFilter = buildLocationFilter(config?.location_filter);
   if (!config?.title_filter?.positive?.length) {
-    console.error('⚠️  portals.yml has no title_filter.positive — every fresh posting on every board will match. Consider adding keywords.');
+    error('⚠️  portals.yml has no title_filter.positive — every fresh posting on every board will match. Consider adding keywords.');
   }
   // Attach filters to opts so runSeedScan can use them without extra parameters.
   opts.titleFilter = titleFilter;
@@ -524,7 +524,7 @@ async function main() {
         // Mostly defunct boards in the public dataset — expected noise, so the
         // default stays quiet; --verbose surfaces per-board failures.
         errors++;
-        if (opts.verbose) console.error(`  ✗ ${name}/${entry.name}: ${err.message}`);
+        if (opts.verbose) error(`  ✗ ${name}/${entry.name}: ${err.message}`);
       }
       done++;
       if (done % 200 === 0 || done === entries.length) {
@@ -618,7 +618,7 @@ async function main() {
         writeFileSync(path.join(opts.mdOut, `${date}.md`), digest, 'utf-8');
         log(`Markdown digest saved to ${path.join(opts.mdOut, `${date}.md`)}`);
       } catch (err) {
-        console.error(`⚠️  Could not write markdown digest: ${err.message}`);
+        error(`⚠️  Could not write markdown digest: ${err.message}`);
       }
     }
   }
@@ -626,47 +626,54 @@ async function main() {
   // The authoritative machine-readable result: lets a caller (e.g. the web)
   // tell a *degraded* scan (capped / stale dataset / undated dropped) apart
   // from a genuinely *empty* one. In --json mode stdout carries ONLY this.
+  const result = {
+    date,
+    sources: opts.ats,
+    sinceDays: opts.sinceDays,
+    companiesAvailable: totalCompaniesAvailable,
+    companiesScanned: totalCompaniesScanned,
+    capHit,
+    datasetStatus,
+    postingsKept: offers.length,
+    postingsDroppedNoDate: droppedNoDate,
+    postingsFilteredBlacklist: blacklistResult.filteredBlacklist,
+    postingsAnnotatedBlacklisted: blacklistResult.annotatedBlacklisted,
+    unreachableBoards: totalErrors,
+    saved,
+    offers: offers.map(o => ({
+      company: o.company,
+      title: o.title,
+      url: o.url,
+      location: o.location || null,
+      postedAt: o.postedAt ? new Date(o.postedAt).toISOString().slice(0, 10) : null,
+      dateStatus: o.dateStatus || (o.postedAt ? 'dated' : 'unknown'),
+      blacklisted: Boolean(o.blacklisted),
+      note: o.note || null,
+      source: o.source,
+      fitScore: typeof o.fitScore === 'number' ? o.fitScore : null,
+      fitSignalReasons: Array.isArray(o.fitSignalReasons) ? o.fitSignalReasons : [],
+    })),
+  };
   if (opts.json) {
-    process.stdout.write(JSON.stringify({
-      date,
-      sources: opts.ats,
-      sinceDays: opts.sinceDays,
-      companiesAvailable: totalCompaniesAvailable,
-      companiesScanned: totalCompaniesScanned,
-      capHit,
-      datasetStatus,
-      postingsKept: offers.length,
-      postingsDroppedNoDate: droppedNoDate,
-      postingsFilteredBlacklist: blacklistResult.filteredBlacklist,
-      postingsAnnotatedBlacklisted: blacklistResult.annotatedBlacklisted,
-      unreachableBoards: totalErrors,
-      saved,
-      offers: offers.map(o => ({
-        company: o.company,
-        title: o.title,
-        url: o.url,
-        location: o.location || null,
-        postedAt: o.postedAt ? new Date(o.postedAt).toISOString().slice(0, 10) : null,
-        dateStatus: o.dateStatus || (o.postedAt ? 'dated' : 'unknown'),
-        blacklisted: Boolean(o.blacklisted),
-        note: o.note || null,
-        source: o.source,
-        fitScore: typeof o.fitScore === 'number' ? o.fitScore : null,
-        fitSignalReasons: Array.isArray(o.fitSignalReasons) ? o.fitSignalReasons : [],
-      })),
-    }) + '\n');
-    return;
+    (io.writeJson || ((value) => process.stdout.write(JSON.stringify(value) + '\n')))(result);
+    return result;
   }
 
   if (!offers.length) {
     log('\nNothing new.');
-    return;
+    return result;
   }
   if (opts.dryRun) {
     log('\n(dry run — run without --dry-run to save results)');
-    return;
+    return result;
   }
   log(`\n→ Run /career-ops pipeline to evaluate new offers.`);
+  return result;
+}
+
+async function main() {
+  const opts = parseArgs(process.argv);
+  await runReverseScan(opts);
 }
 
 // Only run main() when invoked directly, not when imported by tests.
