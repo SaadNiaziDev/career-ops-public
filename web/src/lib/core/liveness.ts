@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 import { careerOpsRoot, rootScript } from "@/lib/career-ops";
@@ -35,116 +34,64 @@ export function checkOffersLiveness(urls: string[]): Promise<OfferLiveness[]> {
   const browserUrl = pathToFileURL(rootScript("liveness-browser")).href;
   const hasBrowser = fs.existsSync(rootScript("liveness-browser"));
 
-  const code = `
-import { checkLivenessViaApi } from ${JSON.stringify(apiUrl)};
-${hasBrowser ? `import { checkUrlLiveness, newLivenessPage } from ${JSON.stringify(browserUrl)};` : ""}
+  return (async () => {
+    const { checkLivenessViaApi } = await import(apiUrl);
+    const browserModule = hasBrowser ? await import(browserUrl) : null;
+    let browser: any = null;
+    let page: any = null;
 
-let input = "";
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", (d) => { input += d; });
-process.stdin.on("end", async () => {
-  const urls = JSON.parse(input);
-  const results = [];
-  let browser = null;
-  let page = null;
-  async function ensureBrowser() {
-    if (browser || !${hasBrowser}) return;
-    try {
-      const { chromium } = await import("playwright");
-      browser = await chromium.launch({ headless: true });
-      page = await newLivenessPage(browser);
-    } catch (e) {
-      browser = null;
-      page = null;
-      return String((e && e.message) || e);
-    }
-    return null;
-  }
-  try {
-    for (const url of urls) {
+    async function ensureBrowser(): Promise<string | null> {
+      if (browser || !browserModule) return null;
       try {
-        const api = await checkLivenessViaApi(url);
-        if (api) {
-          results.push({ url, result: api.result, reason: api.reason, via: "api" });
-          continue;
-        }
-        const launchErr = await ensureBrowser();
-        if (!page) {
+        const playwrightUrl = pathToFileURL(`${careerOpsRoot()}/node_modules/playwright/index.js`).href;
+        const playwright = await import(playwrightUrl);
+        const chromium = playwright.chromium || playwright.default?.chromium;
+        if (!chromium) throw new Error("Playwright Chromium is not available");
+        browser = await chromium.launch({ headless: true });
+        page = await browserModule.newLivenessPage(browser);
+      } catch (error) {
+        browser = null;
+        page = null;
+        return error instanceof Error ? error.message : String(error);
+      }
+      return null;
+    }
+
+    const results: OfferLiveness[] = [];
+    try {
+      for (const url of clean) {
+        try {
+          const api = await checkLivenessViaApi(url);
+          if (api) {
+            results.push({ url, result: api.result, reason: api.reason, via: "api" });
+            continue;
+          }
+
+          const launchErr = await ensureBrowser();
+          if (!page || !browserModule) {
+            results.push({
+              url,
+              result: "uncertain",
+              reason: launchErr || "not an ATS posting - browser check unavailable",
+              via: "none",
+            });
+            continue;
+          }
+
+          const checked = await browserModule.checkUrlLiveness(page, url);
+          results.push({ url, result: checked.result, reason: checked.reason, via: "browser" });
+        } catch (error) {
           results.push({
             url,
             result: "uncertain",
-            reason: launchErr || "not an ATS posting — browser check unavailable",
+            reason: error instanceof Error ? error.message : String(error),
             via: "none",
           });
-          continue;
         }
-        const r = await checkUrlLiveness(page, url);
-        results.push({ url, result: r.result, reason: r.reason, via: "browser" });
-      } catch (e) {
-        results.push({
-          url,
-          result: "uncertain",
-          reason: String((e && e.message) || e),
-          via: "none",
-        });
       }
+    } finally {
+      if (browser) await browser.close().catch(() => {});
     }
-  } finally {
-    if (browser) {
-      try { await browser.close(); } catch { /* ignore */ }
-    }
-  }
-  process.stdout.write(JSON.stringify(results));
-});
-`;
-
-  return new Promise((resolve) => {
-    const child = spawn(process.execPath, ["--input-type=module", "-e", code], {
-      cwd: careerOpsRoot(),
-      env: process.env,
-    });
-    let out = "";
-    let err = "";
-    child.stdout.on("data", (d: Buffer) => (out += d.toString()));
-    child.stderr.on("data", (d: Buffer) => (err += d.toString()));
-    child.on("error", (e) =>
-      resolve(
-        clean.map((url) => ({
-          url,
-          result: "uncertain" as const,
-          reason: e instanceof Error ? e.message : "spawn failed",
-          via: "none" as const,
-        })),
-      ),
-    );
-    child.on("close", () => {
-      try {
-        const parsed = JSON.parse(out.trim() || "[]") as OfferLiveness[];
-        if (!Array.isArray(parsed)) throw new Error("bad shape");
-        const byUrl = new Map(parsed.map((r) => [r.url, r]));
-        resolve(
-          clean.map(
-            (url) =>
-              byUrl.get(url) ?? {
-                url,
-                result: "uncertain" as const,
-                reason: err.trim().slice(0, 200) || "no liveness result",
-                via: "none" as const,
-              },
-          ),
-        );
-      } catch {
-        resolve(
-          clean.map((url) => ({
-            url,
-            result: "uncertain" as const,
-            reason: err.trim().slice(0, 200) || "liveness checker returned no result",
-            via: "none" as const,
-          })),
-        );
-      }
-    });
-    child.stdin.write(JSON.stringify(clean));
-    child.stdin.end();
-  });
+    return results;
+  })();
 }
