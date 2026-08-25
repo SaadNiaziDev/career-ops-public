@@ -59,15 +59,17 @@ const parseYaml = yaml.load;
 
 // ── Config ──────────────────────────────────────────────────────────
 
-const PORTALS_PATH = process.env.CAREER_OPS_PORTALS || 'portals.yml';
-const PROFILE_PATH = process.env.CAREER_OPS_PROFILE || 'config/profile.yml';
-const SCAN_HISTORY_PATH = 'data/scan-history.tsv';
-const PIPELINE_PATH = 'data/pipeline.md';
-const APPLICATIONS_PATH = 'data/applications.md';
-const PROVIDERS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'providers');
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const inRoot = (p) => path.isAbsolute(p) ? p : path.resolve(ROOT, p);
+const PORTALS_PATH = inRoot(process.env.CAREER_OPS_PORTALS || 'portals.yml');
+const PROFILE_PATH = inRoot(process.env.CAREER_OPS_PROFILE || 'config/profile.yml');
+const SCAN_HISTORY_PATH = inRoot('data/scan-history.tsv');
+const PIPELINE_PATH = inRoot('data/pipeline.md');
+const APPLICATIONS_PATH = inRoot('data/applications.md');
+const PROVIDERS_DIR = path.resolve(ROOT, 'providers');
 
 // Ensure required directories exist (fresh setup)
-mkdirSync('data', { recursive: true });
+mkdirSync(path.join(ROOT, 'data'), { recursive: true });
 
 const CONCURRENCY = 10;
 

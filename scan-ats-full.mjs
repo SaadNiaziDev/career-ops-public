@@ -30,7 +30,7 @@
  */
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync } from 'fs';
-import { pathToFileURL } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import path from 'path';
 import yaml from 'js-yaml';
 
@@ -46,9 +46,11 @@ import { normalizeCompany } from './tracker-utils.mjs';
 
 // ── Config ──────────────────────────────────────────────────────────
 
-const PORTALS_PATH = process.env.CAREER_OPS_PORTALS || 'portals.yml';
-const PIPELINE_PATH = 'data/pipeline.md';
-const CACHE_DIR = 'data/cache/ats-companies';
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const inRoot = (p) => path.isAbsolute(p) ? p : path.resolve(ROOT, p);
+const PORTALS_PATH = inRoot(process.env.CAREER_OPS_PORTALS || 'portals.yml');
+const PIPELINE_PATH = inRoot('data/pipeline.md');
+const CACHE_DIR = inRoot('data/cache/ats-companies');
 const CACHE_TTL_HOURS = 24;
 // Tracks `main` deliberately: the dataset's value is freshness (new boards
 // appear weekly), so pinning a commit would defeat the purpose. Integrity rests
