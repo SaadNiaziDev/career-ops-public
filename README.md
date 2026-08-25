@@ -1,8 +1,8 @@
 # career-ops
 
-Local-first AI job search automation — a web dashboard plus Claude Code, Codex, and Cursor agents. Scan job portals, evaluate listings against a structured A–F rubric, tailor your CV, and track applications, all running on your own machine.
+Local-first AI job search automation as a web app. Scan job portals, evaluate listings against a structured A-F rubric, tailor your CV, and track applications from one local UI. Claude Code, Codex, and Cursor can still be connected as background AI engines, but the product workflow is the web app.
 
-> **Fork notice.** This is a UI-first fork of [santifer/career-ops](https://github.com/santifer/career-ops) by [Santiago Fernández de Valderrama](https://santifer.io) — all credit for the original agent pipeline, scoring rubric, and provider architecture goes to the upstream project. This fork (maintained by [Saad Ali Khan](https://github.com/SaadNiaziDev)) adds a local web dashboard, a Material Design 3 UI, and a Pakistan-market portal base list, and re-releases it publicly at [SaadNiaziDev/career-ops-public](https://github.com/SaadNiaziDev/career-ops-public). Licensed MIT — see [LICENSE](LICENSE).
+> **Fork notice.** This is a UI-only fork of [santifer/career-ops](https://github.com/santifer/career-ops) by [Santiago Fernández de Valderrama](https://santifer.io) — all credit for the original agent pipeline, scoring rubric, and provider architecture goes to the upstream project. This fork (maintained by [Saad Ali Khan](https://github.com/SaadNiaziDev)) adds a local web app, a Material Design 3 UI, and a Pakistan-market portal base list, and re-releases it publicly at [SaadNiaziDev/career-ops-public](https://github.com/SaadNiaziDev/career-ops-public). Licensed MIT — see [LICENSE](LICENSE).
 
 ## Quick start
 
@@ -17,25 +17,20 @@ npm run web:dev
 
 Open http://localhost:3000. On first run you get a **two-step setup wizard**:
 
-1. **Connect an AI CLI** (Claude Code, Codex, or Cursor Agent) — optional but recommended for scoring jobs and polishing PDFs
+1. **Connect an AI engine** (Claude Code, Codex, or Cursor Agent) — optional but recommended for scoring jobs and polishing PDFs
 2. **Add your CV** — drop a PDF or `.md`, or paste the text
 
-You review the markdown before anything is written. Paste and `.md` work with no CLI; PDFs extract locally and your CLI formats them when connected.
+You review the markdown before anything is written. Paste and `.md` work with no AI engine; PDFs extract locally and the selected engine can polish formatting when connected.
 
 Or set it up by hand:
 
-1. Copy `templates/portals.example.yml` → `portals.yml` (or run `node doctor.mjs --json`, which copies it for you)
+1. Open the web UI once so it can seed local templates, or copy `templates/portals.example.yml` → `portals.yml`
 2. Copy `config/profile.example.yml` → `config/profile.yml`
-3. Copy `modes/_profile.template.md` → `modes/_profile.md` (also auto-copied by doctor)
+3. Copy `modes/_profile.template.md` → `modes/_profile.md`
 4. Create `cv.md` from your résumé (see below)
 5. Create `data/applications.md` from the template header if missing
 
-```bash
-node doctor.mjs --json        # onboarding/health check
-node verify-pipeline.mjs      # tracker integrity check
-```
-
-Full walkthrough: [docs/SETUP.md](docs/SETUP.md). Codex users: [docs/CODEX.md](docs/CODEX.md).
+Full walkthrough: [docs/SETUP.md](docs/SETUP.md).
 
 ## How to get `cv.md` (and the other markdown files)
 
@@ -72,21 +67,19 @@ The fictional file `examples/cv-example.md` is a **structure** reference, not sa
 | `interview-prep/story-bank.md` | create when you prep | STAR stories for interviews |
 | `voice-dna.md` | `examples/voice-dna.example.md` | Voice/style only |
 
-`node doctor.mjs --json` copies the `_profile.md`, `_custom.md`, and `portals.yml` starters when they are missing. It never copies `cv.md` or `config/profile.yml` (those are your identity).
+The web app copies the `_profile.md`, `_custom.md`, and `portals.yml` starters when they are missing. It never copies `cv.md` or `config/profile.yml` (those are your identity).
 
-## Agent workflows
+## App workflows
 
-Paste a job URL into the web chat for **auto-pipeline**, or invoke modes from your CLI:
+Use the web UI for the full loop:
 
-```bash
-claude -p "Evaluate this JD with career-ops auto-pipeline: https://company.com/jobs/123"
-codex exec "Run career-ops scan mode in this repo."
-agent -p --force "Run career-ops scan mode in this repo."
-```
+- **Add job** — paste a job URL, evaluate now, queue it, or hunt similar roles.
+- **Explore** — run free portal scans and review AI-assisted search results.
+- **Pipeline** — triage inbox links, track stages, open reports, and generate apply assets.
+- **CV** — edit `cv.md`, preview the layout, and export PDFs.
+- **Portals / Config** — tune companies, title keywords, location gates, scoring weights, AI engines, and keys.
 
-See `modes/` for every mode and [AGENTS.md](AGENTS.md) for how agents route between them.
-
-**Codex note:** slash commands are not guaranteed in Codex — use plain-language prompts (e.g. `Run career-ops scan mode`) or `codex exec` for one-shot workers. See [CODEX.md](CODEX.md) and [docs/CODEX.md](docs/CODEX.md).
+`modes/` remains the internal prompt library used by background workers. Users should not need to run career-ops commands manually.
 
 ## Tweak it to your own job search
 
@@ -118,7 +111,7 @@ Everything that shapes *your* results lives in a small set of files the system n
     enabled: true
   ```
 
-**Base company lists:** `templates/portals.example.yml` ships with curated starter lists — a global AI/ML/dev-tools set and a dedicated **Pakistan tech market** section (Karachi/Lahore/Islamabad software houses, fintech, and product companies). `portals.yml` is your own copy — prune it to just the region/companies you care about, or add more. Nothing you add there is ever touched by `node update-system.mjs apply`.
+**Base company lists:** `templates/portals.example.yml` ships with curated starter lists — a global AI/ML/dev-tools set and a dedicated **Pakistan tech market** section (Karachi/Lahore/Islamabad software houses, fintech, and product companies). `portals.yml` is your own copy — prune it to just the region/companies you care about, or add more. System updates never overwrite it.
 
 **Scope results to a region:** set `location_filter` — `always_allow`/`allow`/`block` on location strings, e.g.:
 ```yaml
@@ -127,7 +120,7 @@ location_filter:
   allow: ["Remote"]
   block: ["India", "United Arab Emirates"]
 ```
-This is enforced in `scan.mjs` itself (hard filter, not best-effort). The web UI's free-text **Explore → AI search** is a separate, LLM-driven path — it's *instructed* to respect the same filter but isn't code-enforced the same way, so keep your search phrasing specific if you use it.
+This is enforced by the scanner engine (hard filter, not best-effort). The web UI's free-text **Explore → AI search** is a separate, LLM-driven path — it's *instructed* to respect the same filter but isn't code-enforced the same way, so keep your search phrasing specific if you use it.
 
 ### Everything else
 
@@ -135,14 +128,10 @@ Full customization reference: [AGENTS.md](AGENTS.md) (mode routing, skill list) 
 
 ## Staying up to date
 
-```
-node update-system.mjs check    # pulls from this fork's release remote, never touches your data
-node update-system.mjs apply
-node update-system.mjs rollback
-```
+Use **Config → Data / Updates** in the web UI. Updates pull from this fork's release remote and never touch your user-layer files.
 
 ## Credits & license
 
-Built on [santifer/career-ops](https://github.com/santifer/career-ops) — the agent pipeline, evaluation rubric, and ATS provider layer originate there. This fork's own contributions (web dashboard, MD3 design system, portal add-company UI, Pakistan market base list) are maintained by [Saad Ali Khan](https://github.com/SaadNiaziDev).
+Built on [santifer/career-ops](https://github.com/santifer/career-ops) — the agent pipeline, evaluation rubric, and ATS provider layer originate there. This fork's own contributions (web app, MD3 design system, portal add-company UI, Pakistan market base list) are maintained by [Saad Ali Khan](https://github.com/SaadNiaziDev).
 
 MIT License — see [LICENSE](LICENSE). Original copyright © 2026 Santiago Fernández de Valderrama.

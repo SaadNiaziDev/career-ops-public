@@ -32,7 +32,7 @@ export type Phase =
   | "failed"
   | "degraded" // scan completed but searched nothing (transient fetch/rate-limit) — not "all caught up"
   | "hunting" // AI search streaming
-  | "blocked"; // AI search needs a CLI
+  | "blocked"; // AI search needs an AI engine
 export type AiCost = {
   searches: number;
   candidates: number;

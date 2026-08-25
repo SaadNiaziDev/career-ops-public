@@ -113,7 +113,7 @@ export async function POST(req: Request) {
   const active = resolved ? { cliId, ...resolved } : resolveDefaultCli();
   if (!active) {
     if (extractedText) return localResponse(extractedText);
-    return Response.json({ error: "Connect an AI CLI in Config, or paste / drop a .md file." }, { status: 404 });
+    return Response.json({ error: "Connect an AI engine in Config, or paste / drop a .md file." }, { status: 404 });
   }
   const { spec, binPath, cliId: activeCliId } = active;
   const prompt = ingestPrompt(promptSource);
@@ -140,7 +140,7 @@ export async function POST(req: Request) {
   try {
     child = spawn(binPath, args, { cwd: careerOpsRoot(), env: process.env, stdio: ["ignore", "pipe", "pipe"] });
   } catch (e) {
-    return Response.json({ error: e instanceof Error ? e.message : "failed to start the CLI" }, { status: 500 });
+    return Response.json({ error: e instanceof Error ? e.message : "failed to start the AI engine" }, { status: 500 });
   }
 
   const encoder = new TextEncoder();

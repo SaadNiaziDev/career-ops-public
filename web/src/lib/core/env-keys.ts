@@ -37,7 +37,7 @@ export const KEY_SPECS: KeySpec[] = [
     id: "openrouter",
     env: "OPENROUTER_API_KEY",
     label: "OpenRouter",
-    used: "openrouter-runner.mjs — no-CLI fallback",
+    used: "openrouter-runner.mjs — direct engine fallback",
     docs: "https://openrouter.ai/keys",
   },
 ];

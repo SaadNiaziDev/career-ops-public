@@ -50,20 +50,20 @@ export const TOUR_PHASES: Record<TourPhaseId, TourPhase> = {
     id: "onboarding",
     route: "/",
     label: "Setup",
-    summary: "Connect your AI CLI and create cv.md from a PDF, .md file, or paste.",
+    summary: "Connect an AI engine and create cv.md from a PDF, .md file, or paste.",
     next: { phase: "dashboard", route: "/", label: "Today dashboard" },
     steps: [
       {
         target: "[data-co-tour='welcome']",
         title: "Welcome to career-ops",
-        content: "Everything runs locally on your machine. First we connect an AI CLI, then turn your résumé into cv.md.",
+        content: "Everything runs locally on your machine. First we connect an optional AI engine, then turn your résumé into cv.md.",
         disableBeacon: true,
         placement: "bottom",
       },
       {
         target: "[data-co-tour='cli']",
-        title: "Pick your AI CLI",
-        content: "Claude Code, Codex, or Cursor Agent score jobs, polish PDFs, and run scan/evaluate workers. Skip if you only paste or use .md.",
+        title: "Pick your AI engine",
+        content: "Claude Code, Codex, or Cursor Agent can score jobs, polish PDFs, and draft application materials behind the UI. Skip if you only paste or use .md.",
         placement: "top",
       },
       {
@@ -103,7 +103,7 @@ export const TOUR_PHASES: Record<TourPhaseId, TourPhase> = {
       {
         target: "[data-co-tour='workers']",
         title: "Background workers",
-        content: "Evaluations, PDFs, and scans run here via your CLI. Open the sheet to watch progress or cancel a job.",
+        content: "Evaluations, PDFs, and scans run here as background jobs. Open the sheet to watch progress or cancel a job.",
         placement: "left",
       },
     ],
@@ -118,7 +118,7 @@ export const TOUR_PHASES: Record<TourPhaseId, TourPhase> = {
       {
         target: "[data-co-tour='explore-modes']",
         title: "Two discovery modes",
-        content: "Scan runs free against portals.yml (no AI tokens). AI Hunt uses your CLI for natural-language search on the open web.",
+        content: "Scan runs free against portals.yml (no AI tokens). AI Hunt uses your selected engine for natural-language search on the open web.",
         disableBeacon: true,
         placement: "bottom",
       },
@@ -181,7 +181,7 @@ export const TOUR_PHASES: Record<TourPhaseId, TourPhase> = {
       {
         target: "[data-co-tour='add-job-actions']",
         title: "Evaluate or queue",
-        content: "Evaluate now (spawns a CLI worker), add to inbox for later, or hunt similar roles on the web.",
+        content: "Evaluate now, add to inbox for later, or hunt similar roles on the web.",
         placement: "top",
       },
     ],
@@ -275,7 +275,7 @@ export const TOUR_PHASES: Record<TourPhaseId, TourPhase> = {
       {
         target: "[data-co-tour='outreach-list']",
         title: "Track every touch",
-        content: "Update outreach status per contact. Links back to the pipeline report. Use contacto mode in your CLI to draft LinkedIn messages.",
+        content: "Update outreach status per contact. Links back to the pipeline report. Generate LinkedIn and email drafts from the UI.",
         placement: "top",
       },
     ],
@@ -312,7 +312,7 @@ export const TOUR_PHASES: Record<TourPhaseId, TourPhase> = {
     id: "config",
     route: "/config",
     label: "Config",
-    summary: "CLI engines, API keys, profile.yml, scoring weights, and appearance.",
+    summary: "AI engines, API keys, profile.yml, scoring weights, and appearance.",
     steps: [
       {
         target: "[data-co-tour='config-cli']",

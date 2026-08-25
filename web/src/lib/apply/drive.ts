@@ -126,7 +126,7 @@ export async function driveSession(
   const resolved = resolveCli(cliId);
   const steps: DriveStep[] = [];
   if (!resolved) {
-    return { reached: false, turns: 0, reason: "Configured CLI was not found on this machine.", steps };
+    return { reached: false, turns: 0, reason: "Configured AI engine was not found on this machine.", steps };
   }
   const shot = async () => {
     try {

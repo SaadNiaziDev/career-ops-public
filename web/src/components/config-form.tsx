@@ -23,7 +23,7 @@ import { ProductTourControls } from "@/components/product-tour/product-tour-host
 
 const SECTIONS = [
   { id: "appearance", label: "Appearance", icon: "palette", file: "this browser" },
-  { id: "engines", label: "Engines & keys", icon: "terminal", file: `${CONFIG_KEY} · .env` },
+  { id: "engines", label: "Engines & keys", icon: "memory", file: `${CONFIG_KEY} · .env` },
   { id: "profile", label: "Profile & ranking", icon: "badge", file: "config/profile.yml · portals.yml" },
   { id: "data", label: "Data", icon: "database", file: "data/ · reports/" },
 ] as const;
@@ -142,7 +142,7 @@ export function ConfigForm() {
         </nav>
 
         <div className="min-w-0 flex-1">
-          <p className="md-eyebrow">Settings · the same files the CLI reads</p>
+          <p className="md-eyebrow">Settings · local files and worker engines</p>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
             <h1 className="md-display-small-emphasized">Config</h1>
             <span
@@ -249,10 +249,10 @@ export function ConfigForm() {
             active={activeSection === "engines"}
           >
             <ConfigRow
-              title="Default CLI"
+              title="Default AI engine"
               description={
                 <>
-                  Every scan, score and apply run shells out to this binary. Detected on <code className="font-mono text-xs">$PATH</code> at startup.
+                  Long-running scoring, drafting, research, and apply planning run through this local worker. Detected on <code className="font-mono text-xs">$PATH</code> at startup.
                 </>
               }
             >
@@ -291,7 +291,7 @@ export function ConfigForm() {
 
             <ConfigDivider />
 
-            <ConfigRow title="Max parallel workers" description="Above 3 the CLIs start competing for rate limit">
+            <ConfigRow title="Max parallel workers" description="Above 3 the engines start competing for rate limits">
               <Md3Segmented
                 value={String(local.maxWorkers) as "1" | "2" | "3" | "4"}
                 onChange={(v) => setLocal((p) => ({ ...p, maxWorkers: Number(v) }))}
@@ -365,7 +365,7 @@ export function ConfigForm() {
                 <p className="text-sm font-medium">
                   {cliName} detected at <code className="font-mono text-xs">{activeCli.path || "/usr/local/bin/" + local.cliId}</code>
                 </p>
-                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">Set as the default agent. Change it any time here.</p>
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">Set as the default background engine. Change it any time here.</p>
               </div>
             </div>
           )}

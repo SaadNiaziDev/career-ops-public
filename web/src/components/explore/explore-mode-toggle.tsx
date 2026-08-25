@@ -44,7 +44,7 @@ export function ExploreModeToggle({
         })}
       </div>
       {!cliConfigured && mode === "ai" && (
-        <p className="md-body-small text-[var(--md-sys-color-on-surface-variant)]">needs a CLI</p>
+        <p className="md-body-small text-[var(--md-sys-color-on-surface-variant)]">needs an AI engine</p>
       )}
     </div>
   );

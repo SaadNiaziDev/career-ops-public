@@ -1,6 +1,6 @@
 # career-ops web
 
-Local-first web UI for career-ops. It reads and writes the same files as the core engine (`cv.md`, `config/`, `data/`, `reports/`, `output/`) — no cloud database, no duplicate tracker.
+Local-first web app for career-ops. It reads and writes the same files as the core engine (`cv.md`, `config/`, `data/`, `reports/`, `output/`) — no cloud database, no duplicate tracker.
 
 ## Quick start
 
@@ -19,15 +19,15 @@ Open http://localhost:3000.
 
 Point at another checkout with `CAREER_OPS_ROOT=/path/to/career-ops` in `web/.env.local`.
 
-## Agents
+## AI engines
 
-Background workers (evaluate, PDF, research) run through **Claude Code**, **Codex**, or **Cursor Agent CLI** — pick one in **Config**. Interactive Cursor also loads the same skill via `.cursor/skills/career-ops/`.
+Background workers (evaluate, PDF, research, drafts) can run through **Claude Code**, **Codex**, or **Cursor Agent** — pick one in **Config**. These engines are implementation details behind UI buttons, not separate user workflows.
 
 ## Features
 
 - **Today** — follow-ups, fresh matches, roles awaiting a decision
 - **Add job** — paste a URL; evaluate, add to inbox, or AI-search similar roles
-- **Explore** — free reverse-ATS scan; optional AI hunt (requires configured CLI)
+- **Explore** — free reverse-ATS scan; optional AI hunt (requires a configured AI engine)
 - **Pipeline** — inbox triage, tracker, reports, status updates
 - **Outreach** — contacts ledger + cover/email/contact drafts per role
 - **Apply kit** — tailored CV (PDF), cover letter, recruiter email, find contacts (one-click on each report)

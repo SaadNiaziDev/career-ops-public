@@ -40,7 +40,7 @@ export async function POST(req: Request) {
   if (!query || !cliId) return Response.json({ error: "query and cliId required" }, { status: 400 });
 
   const resolved = resolveCli(cliId);
-  if (!resolved) return Response.json({ error: `CLI '${cliId}' not found on this machine` }, { status: 404 });
+  if (!resolved) return Response.json({ error: `AI engine '${cliId}' not found on this machine` }, { status: 404 });
   const { spec, binPath } = resolved;
 
   // Read the CANONICAL mode at request time — single source of truth, never a
@@ -194,7 +194,7 @@ export async function POST(req: Request) {
         safeClose();
       });
       child.on("close", () => {
-        if (!emitted) safeEnqueue("_(no output — is the CLI authenticated?)_");
+        if (!emitted) safeEnqueue("_(no output — is the AI engine authenticated?)_");
         safeClose();
       });
     },

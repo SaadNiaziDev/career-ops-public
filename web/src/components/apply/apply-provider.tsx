@@ -169,7 +169,7 @@ export function ApplyProvider({ children }: { children: React.ReactNode }) {
   const prefill = useCallback(async () => {
     if (!sessionId.current) return;
     if (!cliId()) {
-      setError("Configure a CLI in Config first, then pre-fill from your CV.");
+      setError("Configure an AI engine in Config first, then pre-fill from your CV.");
       return;
     }
     setStatus("prefilling");

@@ -61,7 +61,7 @@ export function AiHuntView({ cliName }: { cliName?: string }) {
             number quoted before the run can be checked against the bill. */}
         <div className="co-ailedger">
           <MaterialSymbol name="auto_awesome" size={14} />
-          {cliName || "your CLI"} · {verifying ? "verifying postings" : "searching the open web"}
+          {cliName || "your AI engine"} · {verifying ? "verifying postings" : "searching the open web"}
           {aiCost.searches > 0 && <span className="opacity-75">· {aiCost.searches} searches</span>}
           {matchCount > 0 && <span className="opacity-75">· {matchCount} found</span>}
           {aiCost.estUsd != null && (

@@ -7,7 +7,8 @@ A high-level map of how career-ops is put together. For the precise system/user 
 Career-ops is built on three commitments that every design decision serves:
 
 - **Local-first.** Everything runs on your machine against your files. No account required, no server in the loop for the core tool.
-- **AI-agnostic.** The logic lives in Markdown prompt files under `modes/`, executed by whatever AI coding CLI you use (Claude Code, Codex, OpenCode, Gemini, Qwen, Grok, Antigravity) or by standalone Node scripts. No single model is hardcoded.
+- **UI-only product surface.** The web app is the supported workflow. AI engines and legacy scripts are internal execution details, not user-facing commands.
+- **AI-agnostic.** The logic lives in Markdown prompt files under `modes/`, executed by whichever configured background engine the UI selects. No single model is hardcoded.
 - **Human-in-the-loop.** The tool prepares and evaluates; the human reviews and clicks. It never submits applications on your behalf.
 
 ## The two layers (the data contract)
@@ -21,26 +22,28 @@ The single most important architectural rule: **system files** and **user files*
 
 ## Files are canonical — databases are derived
 
-Settled doctrine ([#918](https://github.com/santifer/career-ops/issues/918)): the human-readable, git-diffable files (`data/applications.md`, `reports/`, `data/pipeline.md`) are the **permanent source of truth**. SQLite exists only as a derived index (fast queries, reindex-on-delete) and will never become a primary store — not even opt-in. The reason is ecosystem-wide: the web UI, the Go dashboard, community plugins, and thousands of fork scripts all read the files; a second canonical store would force every reader to support two modes forever. Performance work is welcome **on the derived layer**; the files stay the brain.
+The human-readable, git-diffable files (`data/applications.md`, `reports/`, `data/pipeline.md`) are the **permanent source of truth**. SQLite may exist only as a derived index (fast queries, reindex-on-delete) and must never become a primary store. Performance work belongs **on the derived layer**; the files stay the brain.
 
-## Why the flat root
+## Legacy root scripts
 
-The repo keeps its ~50 scripts at the root deliberately ([#1386](https://github.com/santifer/career-ops/issues/1386)). Path stability is a feature here, not an accident: the updater's `SYSTEM_PATHS` allowlist, community plugins, docs, guides, and the muscle memory of thousands of users (`node scan.mjs`) all reference these paths. A cosmetic reorganization would break forks and plugins for no functional gain. The conventions that keep the flat root navigable: one script = one job, `*.test.mjs` sits next to what it tests, and every script is registered in `SYSTEM_PATHS` (enforced in CI by the coverage guard).
+The root `.mjs` files are transitional compatibility shims while behavior moves behind typed web/server services. Do not add new user workflows as root commands. New deterministic behavior should live in importable modules, with a wrapper script only when tests, updater compatibility, or a background worker contract still needs it.
 
 ## Component map
 
 ```
-AI coding CLI  ─┐
-(or scripts)    │  reads prompt files
+Web UI ─────────┐
                 ▼
-   modes/*.md  ──────────────►  the "brain": scoring, evaluation,
-   (_shared.md = scoring core)   apply, scan, interview, etc. prompts
+   web services ─────────────►  files: cv.md, data/, reports/, output/
+                │
+                ▼
+   modes/*.md  ──────────────►  background AI workers for scoring,
+   (_shared.md = scoring core)   drafting, research, apply planning
                 │
    ┌────────────┼─────────────────────────────────────────────┐
    ▼            ▼                  ▼               ▼            ▼
  scan        evaluate          generate         track       update
- scan.mjs    oferta.md         PDFs/CVs/        data/        update-
- providers/  (+eval scripts)   cover letters    reports/     system.mjs
+ providers/  oferta.md         PDFs/CVs/        data/        update
+             (+workers)        cover letters    reports
 ```
 
 ### Discovery — `scan.mjs` + `providers/`
@@ -49,13 +52,13 @@ Finds jobs from **open, no-auth public sources**. `scan.mjs` is zero-token: it c
 ### Evaluation — `modes/oferta.md` + `modes/_shared.md`
 The heart of the tool. `oferta.md` defines the A–G evaluation blocks; `_shared.md` defines the 1–5 scoring system, archetype detection, posting-legitimacy signals, and global rules. The AI reads these plus your `cv.md` and produces a structured report.
 
-**Standalone evaluators** let you run the same scoring without an interactive CLI, against cheaper/local models: `gemini-eval.mjs` (Google free tier), `ollama-eval.mjs` (fully local), and `openai-eval.mjs` (any OpenAI-compatible endpoint).
+**Standalone evaluators** are legacy/internal paths for running the same scoring against cheaper/local models: `gemini-eval.mjs` (Google free tier), `ollama-eval.mjs` (fully local), and `openai-eval.mjs` (any OpenAI-compatible endpoint).
 
 ### Generation — PDFs, CVs, cover letters
 `generate-pdf.mjs` (Playwright HTML→PDF), `generate-latex.mjs` / `build-cv-latex.mjs`, `generate-cover-letter.mjs`. ATS-safe templates live in `templates/` and `fonts/`.
 
-### Tracking — `data/` + `reports/` + tracker scripts
-Every evaluated offer is registered. `data/applications.md` is the canonical tracker table; `reports/{NNN}-{company}-{date}.md` holds full evaluations. `tracker.mjs`, `merge-tracker.mjs`, `dedup-tracker.mjs`, `normalize-statuses.mjs`, and `reconcile-pipeline.mjs` keep it consistent (atomic writes + a SQLite index). Report numbers are claimed atomically via `reserve-report-num.mjs`.
+### Tracking — `data/` + `reports/` + tracker services
+Every evaluated offer is registered. `data/applications.md` is the canonical tracker table; `reports/{NNN}-{company}-{date}.md` holds full evaluations. Tracker services keep it consistent with atomic writes and any derived index. Report numbers must be claimed atomically before workers fan out.
 
 ### Liveness — never evaluate a dead posting
 `check-liveness.mjs` / `liveness-*.mjs` verify a posting is still open (zero-token) before it costs evaluation time.
@@ -63,11 +66,8 @@ Every evaluated offer is registered. `data/applications.md` is the canonical tra
 ### Self-update — `update-system.mjs`
 Safely pulls new system files from upstream without touching user data. It backs up, fetches, re-execs the target updater (resolving its import closure so a new import can't break the upgrade), then checks out only `SYSTEM_PATHS`. `BOOTSTRAP_PATHS` covers very old installs.
 
-### Multi-CLI entry files
-Each CLI reads its own entry file, all of which point at the canonical `AGENTS.md`: `CLAUDE.md` (full), and thin `@AGENTS.md` redirect wrappers `OPENCODE.md`, `CODEX.md`, `GEMINI.md`, plus the `.agents/skills/` skill entrypoints. This is the [open agent skill standard](https://agentskills.io).
-
-### Dashboard (optional)
-A standalone Go TUI under `dashboard/` for browsing the pipeline. Isolated from the core — never required.
+### Worker entry files
+Each AI engine reads its own entry file, all of which point at the canonical `AGENTS.md`: `CLAUDE.md` and thin `@AGENTS.md` redirect wrappers such as `CODEX.md`, plus `.agents/skills/` skill entrypoints. These files describe background worker behavior for the web app.
 
 ## Data flow (a typical run)
 

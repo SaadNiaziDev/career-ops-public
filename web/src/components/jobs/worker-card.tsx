@@ -94,7 +94,7 @@ export function WorkerCard({
       )}
       {authError && (
         <div className={cn("mt-1 text-[var(--md-sys-color-primary)]", inline ? "text-xs" : "text-[10px]")}>
-          Sign your CLI in from Config, then re-run.
+          Sign your AI engine in from Config, then re-run.
         </div>
       )}
       {tokens > 0 && (

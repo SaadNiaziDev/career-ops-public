@@ -502,9 +502,9 @@ function BlockedCard({ onRetry }: { onRetry?: () => void }) {
   return (
     <Md3Card>
       <Md3Empty icon="bolt">
-        <h4 className="mt-3 mb-1 md-title-medium">AI search needs a CLI</h4>
+        <h4 className="mt-3 mb-1 md-title-medium">AI search needs an engine</h4>
         <p className="mb-0 md-body-medium text-[var(--md-sys-color-on-surface-variant)]">
-          Install and select Claude Code or Codex in Config — your key, your tokens, your machine. The free Scan works
+          Install and select Claude Code, Codex, or Cursor in Config — your key, your tokens, your machine. The free Scan works
           without one.
         </p>
         <div className="md3-actions-row mt-4">

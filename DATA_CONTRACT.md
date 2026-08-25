@@ -2,7 +2,7 @@
 
 Defines which files belong to the **system** (auto-updatable) vs **user** (never touched by updates).
 
-This fork is UI-first: the web app (`web/`) and Node scripts share the same files below.
+This fork is UI-only from the user's perspective: the web app (`web/`) owns workflows. Internal services, background workers, and transitional Node scripts share the same files below.
 
 ## User Layer (NEVER auto-updated)
 
@@ -54,14 +54,14 @@ This fork is UI-first: the web app (`web/`) and Node scripts share the same file
 | `modes/heuristics/*` | Shared heuristics |
 | `CLAUDE.md` / `CODEX.md` | Thin wrappers → `AGENTS.md` |
 | `AGENTS.md` | Canonical agent instructions |
-| `*.mjs` | Utility scripts |
+| `*.mjs` | Transitional/internal utility wrappers |
 | `plugins/_engine.mjs` | Minimal stub (scan compatibility) |
 | `providers/` | Built-in portal providers |
 | `batch/batch-prompt.md` | Batch worker prompt |
 | `templates/*` | CV templates, states, examples |
-| `.agents/skills/career-ops/` | Canonical skill router |
-| `.claude/skills/career-ops/` | Claude entrypoint |
-| `.cursor/skills/career-ops/` | Cursor entrypoint |
+| `.agents/skills/career-ops/` | Background worker router |
+| `.claude/skills/career-ops/` | Claude worker entrypoint |
+| `.cursor/skills/career-ops/` | Cursor worker entrypoint |
 | `skill-entrypoints.mjs` | Skill bootstrap helper |
 | `docs/*` | Documentation |
 | `web/` | Web UI (excluded from updater path coverage; own lifecycle) |

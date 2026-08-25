@@ -60,7 +60,7 @@ export function FirstRunHome() {
         <p className="md-eyebrow">Welcome</p>
         <h1 className="md-display-small-emphasized mt-2">Set up career-ops</h1>
         <p className="mt-2.5 max-w-[640px] text-[17px] leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-          Two quick steps on your machine — connect an AI CLI, then add your CV as{" "}
+          Two quick steps on your machine — connect an optional AI engine, then add your CV as{" "}
           <code className="font-mono text-[14px]">cv.md</code>. Nothing is uploaded to us.
         </p>
       </div>
@@ -68,7 +68,7 @@ export function FirstRunHome() {
       <ol className="mt-6 flex flex-wrap gap-2 text-sm" aria-label="Setup steps">
         {(
           [
-            { id: "cli" as const, n: 1, label: "Connect AI CLI" },
+            { id: "cli" as const, n: 1, label: "Connect AI engine" },
             { id: "cv" as const, n: 2, label: "Add your CV" },
           ] as const
         ).map((s) => (
@@ -94,9 +94,9 @@ export function FirstRunHome() {
 
       {wizardStep === "cli" ? (
         <section className="mt-7" data-co-tour="cli">
-          <h2 className="text-lg font-medium text-[var(--md-sys-color-on-surface)]">Which AI CLI do you use?</h2>
+          <h2 className="text-lg font-medium text-[var(--md-sys-color-on-surface)]">Which AI engine do you use?</h2>
           <p className="mt-1 max-w-[640px] text-sm text-[var(--md-sys-color-on-surface-variant)]">
-            Used for job scoring, CV formatting, portal scans, and application drafts. Install one if none are detected — paste
+            Used behind the UI for job scoring, CV formatting, research, and application drafts. Install one if none are detected — paste
             and <code className="font-mono text-[12px]">.md</code> files still work without it.
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-1 lg:grid-cols-3">
@@ -112,12 +112,12 @@ export function FirstRunHome() {
             </p>
           ) : installedCount === 0 ? (
             <p className="mt-3 text-sm text-[var(--md-sys-color-on-tertiary-container)]">
-              No CLI detected — you can still paste or drop a <code className="font-mono text-[12px]">.md</code> file on the next step.
+              No AI engine detected — you can still paste or drop a <code className="font-mono text-[12px]">.md</code> file on the next step.
             </p>
           ) : null}
           <div className="mt-6 flex flex-wrap gap-3">
             <Md3ActionButton variant="filled" icon="arrow_forward" onClick={() => setWizardStep("cv")}>
-              {activeCli ? "Continue to CV" : "Continue without CLI"}
+            {activeCli ? "Continue to CV" : "Continue without engine"}
             </Md3ActionButton>
             <Link href="/config" className="md3-btn-text min-h-11 px-4 text-sm">
               Advanced config
@@ -129,7 +129,7 @@ export function FirstRunHome() {
           <h2 className="text-lg font-medium text-[var(--md-sys-color-on-surface)]">Add your CV</h2>
           <p className="mt-1 max-w-[640px] text-sm text-[var(--md-sys-color-on-surface-variant)]">
             Drop a PDF or <code className="font-mono text-[12px]">.md</code> file, or paste the text. PDF text is extracted locally
-            {activeCli ? `, then ${cliDisplayName(activeCli.id) ?? activeCli.name} formats it` : " — no CLI needed for .md or paste"}.
+            {activeCli ? `, then ${cliDisplayName(activeCli.id) ?? activeCli.name} formats it` : " — no engine needed for .md or paste"}.
             Review before saving.
           </p>
           <div className="mt-4">
@@ -157,7 +157,7 @@ export function FirstRunHome() {
             </ul>
           </details>
           <button type="button" className="md3-btn-text mt-4 text-sm" onClick={() => setWizardStep("cli")}>
-            ← Back to CLI setup
+            ← Back to engine setup
           </button>
         </section>
       )}

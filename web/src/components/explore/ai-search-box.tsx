@@ -67,7 +67,7 @@ export function AiSearchBox({
           <span className="md-body-small text-[var(--md-sys-color-on-surface-variant)]">
             {cliConfigured ? (
               <>
-                Reads the public web with <span className="text-[var(--md-sys-color-on-surface)]">{cliName || "your CLI"}</span> — it costs your tokens.
+                Reads the public web with <span className="text-[var(--md-sys-color-on-surface)]">{cliName || "your AI engine"}</span> — it costs your tokens.
                 {estimate && (
                   <>
                     {" "}
@@ -84,7 +84,7 @@ export function AiSearchBox({
                 )}
               </>
             ) : (
-              "Connect an AI CLI in Config to use AI search."
+              "Connect an AI engine in Config to use AI search."
             )}
           </span>
           <button

@@ -1,8 +1,8 @@
-# Career-Ops — UI-First Job Search Pipeline
+# Career-Ops — UI-Only Job Search Pipeline
 
-UI-first fork of [career-ops](https://github.com/santifer/career-ops) by Saad Ali Khan. Upstream by [santifer](https://santifer.io). Optimized for a **local web UI** plus **Claude Code**, **Codex**, and **Cursor** agents.
+UI-focused fork of [career-ops](https://github.com/santifer/career-ops) by Saad Ali Khan. Upstream by [santifer](https://santifer.io). Optimized as a **local web app**. Claude Code, Codex, and Cursor are background AI engines that the UI may call; they are not the product interface.
 
-**Primary interface:** `npm run web:dev` → http://localhost:3000 (`web/`). Agents and scripts read/write the same files under the repo root — no separate database.
+**Only supported user interface:** `npm run web:dev` → http://localhost:3000 (`web/`). The UI, internal services, and hidden workers read/write the same files under the repo root — no separate database.
 
 **It is designed to be made yours.** Customize archetypes, scoring, portals, and narrative in user-layer files. The agent edits those directly when you ask.
 
@@ -65,16 +65,11 @@ Local-first job search automation: pipeline tracking, offer evaluation, CV/PDF g
 
 | Surface | Role |
 |---------|------|
-| **Web UI** (`web/`) | Primary dashboard — Today, Explore, Pipeline, Apply, Analytics, CV, Config |
-| **Claude Code** | Interactive agent + headless workers (`claude -p "..."`) |
-| **Codex** | Headless workers (`codex exec "..."`) — see `CODEX.md` / `docs/CODEX.md` |
-| **Cursor** | Interactive IDE (`.cursor/skills/career-ops/`) + headless workers (`agent -p --force "..."` / `cursor-agent`) |
+| **Web UI** (`web/`) | Sole user-facing dashboard — Today, Explore, Pipeline, Apply, Analytics, CV, Config |
+| **Internal services** | File parsing/writing, scans, liveness, PDF rendering, tracker integrity |
+| **AI worker engines** | Claude Code, Codex, or Cursor invoked by the UI for scoring, drafts, research, and form planning |
 
-### Codex invocation
-
-- **Interactive Codex:** run `codex` in the repo root. Slash commands are not guaranteed; ask Codex to run the mode by name if `/career-ops` is unavailable.
-- **Headless Codex:** `codex exec "prompt"`
-- **Examples:** `Run career-ops scan mode`, `Run career-ops pipeline mode for data/pipeline.md`, `Evaluate this JD with career-ops auto-pipeline: https://company.com/jobs/123`
+Do not instruct the user to run career-ops modes from a terminal. If an AI worker is needed, configure it through the web UI and let the UI invoke it.
 
 ### Main Files
 
@@ -92,11 +87,11 @@ Local-first job search automation: pipeline tracking, offer evaluation, CV/PDF g
 | `verify-pipeline.mjs` | Pipeline health check |
 | `reports/` | Evaluation reports |
 
-Full script inventory: see `README.md` and `package.json` scripts.
+Root scripts are transitional/internal compatibility shims. Do not present them as user workflows.
 
 ### First Run — Onboarding (IMPORTANT)
 
-Before anything else:
+Before anything else, call the same local health check the UI uses:
 
 ```bash
 node doctor.mjs --json
@@ -124,8 +119,8 @@ Ask for superpower, deal-breakers, best achievement, proof points. Store in `mod
 #### Step 6: Ready
 Confirm the user can:
 - Open the web UI: `npm run web:dev` → http://localhost:3000
-- Paste a job URL in chat for `auto-pipeline`
-- Use `/career-ops` or equivalent in Claude Code / Codex
+- Paste a job URL on **Add job**
+- Run scans, evaluate roles, generate CVs, and track statuses from the UI
 
 After every evaluation, learn from feedback into user-layer files — never into `modes/_shared.md`.
 
@@ -179,7 +174,7 @@ Market vocabulary (`language.modes_dir`) is a separate choice — change it only
 | System update | `update` |
 | Session inbox | `agent-inbox` |
 
-Mode files live in `modes/`. The web UI triggers the same modes via configured CLI workers.
+Mode files live in `modes/`. The web UI triggers them through configured background workers.
 
 ### CV Source of Truth
 
@@ -199,19 +194,15 @@ Quality over quantity. Never submit without user review. Strongly discourage app
 
 **NEVER trust WebSearch/WebFetch alone for posting liveness.** Use Playwright: navigate → snapshot → confirm title + description + Apply = active.
 
-**Batch/headless exception:** mark `**Verification:** unconfirmed (batch mode)` when Playwright is unavailable.
+**Worker exception:** mark `**Verification:** unconfirmed (worker mode)` when Playwright is unavailable.
 
 ---
 
-## Headless / Batch Mode
+## Worker Mode
 
-| CLI | Command |
-|-----|---------|
-| Claude Code | `claude -p "prompt"` |
-| Codex | `codex exec "prompt"` |
-| Cursor | `agent -p --force "prompt"` (or `cursor-agent`) |
+The UI may use Claude Code, Codex, or Cursor as background engines. This is an internal implementation detail. User-facing instructions must stay in the UI.
 
-**Parallel fan-outs:** reserve report numbers first: `node reserve-report-num.mjs --count N`. Never let parallel workers compute `max+1` themselves.
+**Parallel fan-outs:** reserve report numbers through the canonical reservation service before launching workers. Never let parallel workers compute `max+1` themselves.
 
 ---
 
@@ -219,8 +210,8 @@ Quality over quantity. Never submit without user review. Strongly discourage app
 
 - Node.js (`.mjs`), Playwright, YAML, HTML/CSS templates, Markdown data
 - Output: `output/` (gitignored), reports: `reports/`
-- After batch evaluations: `node merge-tracker.mjs`
-- **NEVER add tracker rows by hand** — write TSV to `batch/tracker-additions/`
+- After batch evaluations: merge tracker additions through the canonical tracker writer
+- **NEVER add tracker rows by hand** — write through the tracker service or TSV compatibility path
 
 ### TSV Format for Tracker Additions
 
@@ -235,9 +226,9 @@ Column order: status BEFORE score (merge script swaps for `applications.md`).
 ### Pipeline Integrity
 
 1. **ADD** tracker rows via TSV + `merge-tracker.mjs` only
-2. **UPDATE** status via `node set-status.mjs <report#|company> <State> [--note]`
+2. **UPDATE** status via the status service only
 3. Reports must include `**URL:**` and `**Legitimacy:** {tier}`
-4. Health: `node verify-pipeline.mjs`
+4. Health: use the pipeline verification service or UI health check
 
 ### Canonical States (applications.md)
 

@@ -263,9 +263,9 @@ export function CvIngest({
           (err === "needs-cli" ? (
             <div className="md3-alert md3-alert--warning flex-wrap items-center">
               <MaterialSymbol name="warning" size={14} className="shrink-0" />
-              <span>Paste the CV text or drop a .md file — no AI CLI needed. A PDF still works without one; connecting a CLI only polishes the formatting.</span>
+              <span>Paste the CV text or drop a .md file — no AI engine needed. A PDF still works without one; connecting an engine only polishes the formatting.</span>
               <Link href="/config" className="ml-auto">
-                <Md3ActionButton icon="arrow_forward">Connect your AI CLI</Md3ActionButton>
+                <Md3ActionButton icon="arrow_forward">Connect your AI engine</Md3ActionButton>
               </Link>
             </div>
           ) : (

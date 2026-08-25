@@ -36,7 +36,7 @@ export function ConfigEngineDiagram({
           <MaterialSymbol name="hub" size={22} />
         </span>
         <span className="config-engine-node__title">career-ops</span>
-        <span className="config-engine-node__meta">orchestrates modes &amp; workers</span>
+        <span className="config-engine-node__meta">runs workflows &amp; workers</span>
         <span className="config-engine-node__badge">
           <MaterialSymbol name="dashboard" size={14} />
           this UI
@@ -53,7 +53,7 @@ export function ConfigEngineDiagram({
           <MaterialSymbol name={cliReady ? "bolt" : "help"} size={22} filled={cliReady} />
         </span>
         <span className="config-engine-node__title">{cliName ?? "Pick a worker"}</span>
-        <span className="config-engine-node__meta">{cliReady ? "signed in on your machine" : "waiting for a CLI"}</span>
+        <span className="config-engine-node__meta">{cliReady ? "signed in on your machine" : "waiting for an engine"}</span>
         <span className={cn("config-engine-node__badge", cliReady && "config-engine-node__badge--live")}>
           <MaterialSymbol name={cliReady ? "check_circle" : "schedule"} size={14} filled={cliReady} />
           {cliReady ? "engine ready" : "setup needed"}

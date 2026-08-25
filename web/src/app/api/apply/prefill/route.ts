@@ -121,7 +121,7 @@ export async function POST(req: Request) {
       const s = sessionId ? getSession(sessionId) : undefined;
       if (!s) return fail("apply session not found (it may have expired)");
       const resolved = cliId ? resolveCli(cliId) : null;
-      if (!resolved) return fail(`CLI '${cliId}' not found on this machine`);
+      if (!resolved) return fail(`AI engine '${cliId}' not found on this machine`);
       const { spec, binPath } = resolved;
 
       const fieldsList = s.fields
@@ -202,7 +202,7 @@ Output ONLY a compact JSON object mapping each field id → {"value": "...", "ne
       log(`output tail: ${plannerText.slice(-100).replace(/\s+/g, " ") || "(empty)"}`);
 
       if (!plannerText.trim()) {
-        return fail(result.signal ? "planner was killed before producing any output (try again / smaller form)" : "planner produced no output (check the CLI works in this folder)");
+        return fail(result.signal ? "planner was killed before producing any output (try again / smaller form)" : "planner produced no output (check the selected AI engine works in this folder)");
       }
 
       const { obj, truncated } = extractJsonObject(plannerText);

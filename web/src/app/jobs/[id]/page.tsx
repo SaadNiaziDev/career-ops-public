@@ -214,7 +214,7 @@ export default function JobPage({ params }: { params: Promise<{ id: string }> })
 
             {authError && (
               <div className="flex flex-wrap items-center gap-4">
-                <span className="text-[var(--md-sys-color-tertiary)]">Sign your CLI in from Config, then re-run.</span>
+                <span className="text-[var(--md-sys-color-tertiary)]">Sign your AI engine in from Config, then re-run.</span>
                 <Link href="/config">
                   <Button variant="outline">
                     <MaterialSymbol name="settings" size={18} />

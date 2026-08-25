@@ -422,7 +422,7 @@ export async function inlineLocalFonts(html) {
  *   baseDir?: string,
  *   reportNum?: string,
  *   inputPath?: string,
- *   launchBrowser?: (options: {headless: boolean}) => Promise<import('playwright').Browser>
+ *   launchBrowser?: (options: {headless: boolean, executablePath?: string}) => Promise<import('playwright').Browser>
  * }} [opts]
  * @returns {Promise<{outputPath: string, pageCount: number, size: number}>}
  */
@@ -444,9 +444,14 @@ export async function renderHtmlToPdf(html, outputPath, opts = {}) {
   await writeFile(tmpHtmlPath, html, 'utf-8');
 
   const launchBrowser = opts.launchBrowser || ((options) => chromium.launch(options));
+  const chromeExecutablePath = process.env.CHROME_EXECUTABLE_PATH || '';
+  const launchOptions = {
+    headless: true,
+    ...(chromeExecutablePath ? { executablePath: chromeExecutablePath } : {}),
+  };
   let browser = null;
   try {
-    browser = await launchBrowser({ headless: true });
+    browser = await launchBrowser(launchOptions);
     const page = await browser.newPage();
 
     // Load from file:// so the page origin allows local subresources

@@ -2,9 +2,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-// Headless worker CLIs the web UI can spawn. Cursor Agent CLI (`agent` /
-// `cursor-agent -p --force`) works like Claude Code / Codex for evaluate, PDF,
-// cover, etc. Interactive Cursor IDE still loads `.cursor/skills/career-ops/`.
+// Background AI engines the web UI can spawn. These binaries are an internal
+// execution layer behind UI actions, not a separate user-facing workflow.
+// Cursor Agent (`agent` / `cursor-agent -p --force`) works like Claude Code /
+// Codex for evaluate, PDF, cover, etc.
 export type CliSpec = {
   id: string;
   name: string;
@@ -13,7 +14,7 @@ export type CliSpec = {
   bins?: string[];
   run: string;
   url: string;
-  /** headless invocation args for a single prompt */
+  /** background invocation args for a single prompt */
   args: (prompt: string) => string[];
 };
 
@@ -106,7 +107,7 @@ export function resolveCli(id: string): { spec: CliSpec; binPath: string } | nul
   return { spec, binPath };
 }
 
-/** First installed headless CLI — used when ingest/run has no explicit cliId. */
+/** First installed background engine — used when ingest/run has no explicit cliId. */
 export function resolveDefaultCli(): { cliId: string; spec: CliSpec; binPath: string } | null {
   for (const c of detectClis()) {
     if (!c.installed) continue;

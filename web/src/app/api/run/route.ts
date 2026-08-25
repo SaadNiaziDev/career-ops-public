@@ -120,7 +120,7 @@ export async function POST(req: Request) {
   }
   const resolved = resolveCli(cliId);
   if (!resolved) {
-    return new Response(JSON.stringify({ error: `CLI '${cliId}' not found` }), {
+    return new Response(JSON.stringify({ error: `AI engine '${cliId}' not found` }), {
       status: 404,
       headers: { "Content-Type": "application/json" },
     });
@@ -346,9 +346,9 @@ export async function POST(req: Request) {
         // real output, AND (for evaluations) a report actually written. Anything else
         // is surfaced — an errored run must never be banked as a confident score.
         if (!emittedText && !sawError && !cleanExit) {
-          send({ type: "error", msg: "The CLI exited with an error — is it installed and authenticated?" });
+          send({ type: "error", msg: "The AI engine exited with an error — is it installed and authenticated?" });
         } else if (!emittedText && !sawError) {
-          send({ type: "error", msg: "The CLI produced no output — is it installed and authenticated? (career-ops is best on Claude Code.)" });
+          send({ type: "error", msg: "The AI engine produced no output — is it installed and authenticated?" });
         } else if (persists && !wroteReport) {
           // The worker ran but never wrote the report/tracker row (e.g. a CLI
           // without file-write authorization) — surface it instead of a fake score.
