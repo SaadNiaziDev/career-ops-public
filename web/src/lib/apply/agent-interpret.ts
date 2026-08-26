@@ -1,7 +1,5 @@
-import { spawn } from "node:child_process";
 import type { Frame } from "playwright-core";
-import { extractCodexAgentText, resolveCli } from "@/lib/clis";
-import { careerOpsRoot } from "@/lib/career-ops";
+import { streamAiPrompt } from "@/lib/core/ai-provider";
 import type { ApplyField } from "./extract";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -79,29 +77,17 @@ Return ONLY a JSON array, no prose, no code fence:
 [{"n":0,"skip":false,"label":"First Name","type":"text","options":[],"required":true}, ...]`;
 }
 
-function runPlanner(binPath: string, isClaude: boolean, argsFor: (p: string) => string[], prompt: string): Promise<string> {
-  const args = isClaude ? ["-p", prompt, "--permission-mode", "acceptEdits", "--strict-mcp-config", "--allowedTools", "Read", "--disallowedTools", "Bash,Write,Edit,NotebookEdit,Task,WebFetch,WebSearch"] : argsFor(prompt);
-  return new Promise((resolve) => {
-    const child = spawn(binPath, args, { cwd: careerOpsRoot(), env: process.env, stdio: ["ignore", "pipe", "pipe"] });
-    let buf = "";
-    child.stdout.on("data", (d: Buffer) => (buf += d.toString()));
-    child.stderr.on("data", () => {});
-    const killer = setTimeout(() => {
-      try {
-        child.kill("SIGTERM");
-      } catch {
-        /* ignore */
-      }
-    }, 150_000);
-    child.on("close", () => {
-      clearTimeout(killer);
-      resolve(buf);
-    });
-    child.on("error", () => {
-      clearTimeout(killer);
-      resolve(buf);
-    });
-  });
+async function runPlanner(cliId: string, prompt: string): Promise<string> {
+  const stream = await streamAiPrompt(prompt, cliId);
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let output = "";
+  for (;;) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    output += decoder.decode(chunk.value, { stream: true });
+  }
+  return output;
 }
 
 type Interpreted = { n: number; skip?: boolean; label?: string; type?: string; options?: string[]; required?: boolean };
@@ -110,13 +96,10 @@ type Interpreted = { n: number; skip?: boolean; label?: string; type?: string; o
  *  re-tag the chosen controls with data-co-field, and return clean ApplyField[].
  *  Returns [] if the CLI is missing or interpretation fails (caller falls back). */
 export async function agentInterpretForm(frame: Frame, cliId: string, title: string): Promise<ApplyField[]> {
-  const resolved = resolveCli(cliId);
-  if (!resolved) return [];
   const cands = await captureCandidates(frame).catch(() => [] as Cand[]);
   if (!cands.length) return [];
 
-  const out = await runPlanner(resolved.binPath, cliId === "claude", resolved.spec.args, buildPrompt(title, cands));
-  const plannerText = cliId === "codex" ? extractCodexAgentText(out) : out;
+  const plannerText = await runPlanner(cliId, buildPrompt(title, cands)).catch(() => "");
   const m = plannerText.match(/\[[\s\S]*\]/);
   if (!m) return [];
   let parsed: Interpreted[];
