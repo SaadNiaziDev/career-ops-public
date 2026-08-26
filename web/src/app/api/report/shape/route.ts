@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { careerOpsRoot, doctorState, readApplications, readInbox } from "@/lib/career-ops";
-import { scannerSupportsJson } from "@/lib/core/scan";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -55,7 +54,7 @@ export async function GET() {
       followupsFile: fs.existsSync(path.join(careerOpsRoot(), "data", "follow-ups.md")),
     },
     capabilities: {
-      scanJson: scannerSupportsJson(),
+      scanJson: true,
       trackerDelete: true,
     },
   });
