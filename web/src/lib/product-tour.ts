@@ -50,21 +50,15 @@ export const TOUR_PHASES: Record<TourPhaseId, TourPhase> = {
     id: "onboarding",
     route: "/",
     label: "Setup",
-    summary: "Connect an AI engine and create cv.md from a PDF, .md file, or paste.",
+    summary: "Create cv.md from a PDF, .md file, or paste.",
     next: { phase: "dashboard", route: "/", label: "Today dashboard" },
     steps: [
       {
         target: "[data-co-tour='welcome']",
         title: "Welcome to career-ops",
-        content: "Everything runs locally on your machine. First we connect an optional AI engine, then turn your résumé into cv.md.",
+        content: "Everything runs locally on your machine. Start by turning your résumé into cv.md, then review it before saving.",
         disableBeacon: true,
         placement: "bottom",
-      },
-      {
-        target: "[data-co-tour='cli']",
-        title: "Pick your AI engine",
-        content: "Claude Code, Codex, or Cursor Agent can score jobs, polish PDFs, and draft application materials behind the UI. Skip if you only paste or use .md.",
-        placement: "top",
       },
       {
         target: "[data-co-tour='cv']",
@@ -312,12 +306,12 @@ export const TOUR_PHASES: Record<TourPhaseId, TourPhase> = {
     id: "config",
     route: "/config",
     label: "Config",
-    summary: "AI engines, API keys, profile.yml, scoring weights, and appearance.",
+    summary: "Background workers, API keys, profile.yml, scoring weights, and appearance.",
     steps: [
       {
-        target: "[data-co-tour='config-cli']",
-        title: "Engines & keys",
-        content: "Pick Claude Code, Codex, or Cursor Agent. Set timeouts, worker concurrency, and provider keys for AI Hunt.",
+        target: "[data-co-tour='config-worker']",
+        title: "Background workers & keys",
+        content: "Background workers run behind the UI. Set timeouts, worker concurrency, and provider keys for AI Hunt.",
         disableBeacon: true,
         placement: "bottom",
       },

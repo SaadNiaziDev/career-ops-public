@@ -256,7 +256,7 @@ export function ConfigForm() {
               </button>
             </ConfigRow>
 
-            <div className="mt-4 flex flex-col gap-2" data-co-tour="config-cli">
+            <div className="mt-4 flex flex-col gap-2" data-co-tour="config-worker">
               {engines === null ? (
                 <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">Checking local worker availability…</p>
               ) : (
