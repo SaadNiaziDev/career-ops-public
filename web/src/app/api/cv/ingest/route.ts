@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { resolveCli, resolveDefaultCli } from "@/lib/clis";
 import { careerOpsRoot } from "@/lib/career-ops";
-import { extractPdfText } from "@/lib/cv/pdf-text.mjs";
+import { extractPdfText } from "@/lib/cv/pdf-text";
 import { localCvStream } from "@/lib/cv/quality";
 
 // Parse a CV (pasted text or an uploaded PDF) into clean cv.md markdown.
