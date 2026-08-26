@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { careerOpsRoot } from "@/lib/career-ops";
 import { atomicWrite } from "@/lib/core/safe-write";
-import { loadHeaderAliases } from "@/lib/tracker-table.mjs";
+import { loadHeaderAliases } from "@/lib/tracker-table";
 
 export type TrackerDeleteResult = {
   removed: boolean;

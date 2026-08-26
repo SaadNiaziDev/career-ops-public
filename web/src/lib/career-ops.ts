@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import yaml from "js-yaml";
 import { atomicWrite } from "@/lib/core/safe-write";
-import { parseApplications } from "@/lib/tracker-table.mjs";
+import { parseApplications } from "@/lib/tracker-table";
 import { parseMachineSummary } from "@/lib/format";
 
 /**
@@ -199,7 +199,7 @@ export type Application = {
 
 /**
  * Parse data/applications.md — the tracker table (source of truth).
- * The header-aware parsing lives in tracker-table.mjs, which resolves headers
+ * The header-aware parsing lives in the typed tracker-table service, which resolves headers
  * through the SAME alias table the Node tooling uses (tracker-aliases.json,
  * exported by tracker-parse.mjs as HEADER_ALIASES) — one shared source, no
  * web-side mirror to drift (#954, PR #1598 review).
