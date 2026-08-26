@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { resolveCli } from "@/lib/clis";
+import { resolveCli, resolveDefaultCli } from "@/lib/clis";
 import { careerOpsRoot, readMemory } from "@/lib/career-ops";
 import { assembleDedupContext } from "@/lib/core/discover";
 import { USAGE_MARK } from "@/lib/explore";
@@ -36,11 +36,18 @@ export async function POST(req: Request) {
     return Response.json({ error: "bad json" }, { status: 400 });
   }
   const query = (body.query || "").trim();
-  const cliId = body.cliId;
-  if (!query || !cliId) return Response.json({ error: "query and cliId required" }, { status: 400 });
+  const requestedCliId = body.cliId;
+  if (!query) return Response.json({ error: "query required" }, { status: 400 });
 
-  const resolved = resolveCli(cliId);
-  if (!resolved) return Response.json({ error: `AI engine '${cliId}' not found on this machine` }, { status: 404 });
+  const active = requestedCliId
+    ? (() => {
+        const selected = resolveCli(requestedCliId);
+        return selected ? { cliId: requestedCliId, ...selected } : null;
+      })()
+    : resolveDefaultCli();
+  const cliId = active?.cliId;
+  const resolved = active;
+  if (!resolved || !cliId) return Response.json({ error: "No background AI engine is available on this machine" }, { status: 404 });
   const { spec, binPath } = resolved;
 
   // Read the CANONICAL mode at request time — single source of truth, never a

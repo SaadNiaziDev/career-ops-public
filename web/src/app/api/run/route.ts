@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { resolveCli } from "@/lib/clis";
+import { resolveCli, resolveDefaultCli } from "@/lib/clis";
 import { careerOpsRoot, readMemory } from "@/lib/career-ops";
 import { acquireTrackerWrite, releaseTrackerWrite } from "@/lib/core/run-registry";
 
@@ -114,13 +114,20 @@ export async function POST(req: Request) {
   } catch {
     return new Response(JSON.stringify({ error: "bad json" }), { status: 400 });
   }
-  const { kind = "evaluate", input, cliId } = body;
-  if (!input || !cliId) {
-    return new Response(JSON.stringify({ error: "input and cliId required" }), { status: 400 });
+  const { kind = "evaluate", input, cliId: requestedCliId } = body;
+  if (!input) {
+    return new Response(JSON.stringify({ error: "input required" }), { status: 400 });
   }
-  const resolved = resolveCli(cliId);
+  const active = requestedCliId
+    ? (() => {
+        const selected = resolveCli(requestedCliId);
+        return selected ? { cliId: requestedCliId, ...selected } : null;
+      })()
+    : resolveDefaultCli();
+  const cliId = active?.cliId;
+  const resolved = active;
   if (!resolved) {
-    return new Response(JSON.stringify({ error: `AI engine '${cliId}' not found` }), {
+    return new Response(JSON.stringify({ error: "No background AI engine is available on this machine" }), {
       status: 404,
       headers: { "Content-Type": "application/json" },
     });
