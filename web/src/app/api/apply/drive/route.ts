@@ -1,6 +1,7 @@
 import { getSession, finalizeDrivenSession, extractCurrent, isApplicationFormFn, handoffSession } from "@/lib/apply/session";
 import { driveSession } from "@/lib/apply/drive";
 import { classifyEmpty } from "@/lib/apply/diagnose";
+import { resolveCli, resolveDefaultCli } from "@/lib/clis";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,7 +17,15 @@ export async function POST(req: Request) {
   } catch {
     return Response.json({ error: "bad json" }, { status: 400 });
   }
-  const { sessionId, cliId = "", goal = "reach", answers } = body;
+  const { sessionId, cliId: requestedCliId, goal = "reach", answers } = body;
+  const active = requestedCliId
+    ? (() => {
+        const selected = resolveCli(requestedCliId);
+        return selected ? { cliId: requestedCliId, ...selected } : null;
+      })()
+    : resolveDefaultCli();
+  const activeCliId = active?.cliId || "";
+  if (!activeCliId) return Response.json({ error: "No background AI engine is available on this machine" }, { status: 404 });
   const s = sessionId ? getSession(sessionId) : undefined;
   if (!s) return Response.json({ error: "apply session not found (it may have expired)" }, { status: 404 });
 
@@ -40,7 +49,7 @@ export async function POST(req: Request) {
           }
         };
         const budget = goal === "full" ? 16 : 7;
-        const result = await driveSession(page, cliId, goal, isFormReady, (step) => emit({ t: "step", ...step }), budget, answers);
+        const result = await driveSession(page, activeCliId, goal, isFormReady, (step) => emit({ t: "step", ...step }), budget, answers);
 
         if (goal === "full") {
           // The agent filled the real form — bring it to the front for the human
@@ -52,7 +61,7 @@ export async function POST(req: Request) {
         }
 
         if (result.reached) {
-          const fin = await finalizeDrivenSession(s.id, cliId);
+          const fin = await finalizeDrivenSession(s.id, activeCliId);
           if (fin) {
             emit({ t: "done", reached: true, turns: result.turns, title: fin.title, fields: fin.fields, issues: fin.issues });
             controller.close();
