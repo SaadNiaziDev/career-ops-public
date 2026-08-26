@@ -37,15 +37,6 @@ export function useApply(): ApplyCtx {
   return c;
 }
 
-const CONFIG_KEY = "career-ops:config";
-function cliId(): string | null {
-  try {
-    return JSON.parse(localStorage.getItem(CONFIG_KEY) || "{}").cliId || null;
-  } catch {
-    return null;
-  }
-}
-
 export function ApplyProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<Status>("idle");
   const [url, setUrl] = useState("");
@@ -76,7 +67,7 @@ export function ApplyProvider({ children }: { children: React.ReactNode }) {
   const drive = useCallback(async (id: string) => {
     setDriveSteps([]);
     try {
-      const r = await fetch("/api/apply/drive", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: id, cliId: cliId(), goal: "reach" }) });
+      const r = await fetch("/api/apply/drive", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: id, goal: "reach" }) });
       if (!r.body) {
         setError("The agent couldn't start.");
         setStatus("error");
@@ -140,7 +131,7 @@ export function ApplyProvider({ children }: { children: React.ReactNode }) {
     companyRef.current = opts?.company ?? "";
     pendingPrefill.current = false;
     try {
-      const r = await fetch("/api/apply/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: u, cliId: cliId() }) });
+      const r = await fetch("/api/apply/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: u }) });
       const d = await r.json();
       if (d.error) {
         setError(d.error);
@@ -182,7 +173,7 @@ export function ApplyProvider({ children }: { children: React.ReactNode }) {
       setMeta(m);
     };
     try {
-      const r = await fetch("/api/apply/prefill", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: sessionId.current, cliId: cliId() }) });
+      const r = await fetch("/api/apply/prefill", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: sessionId.current }) });
       if (!r.body) {
         setError("Couldn't pre-fill — no response stream.");
         setStatus("ready");
@@ -275,7 +266,7 @@ export function ApplyProvider({ children }: { children: React.ReactNode }) {
       const okCount = (d.steps ?? []).filter((s: FillStep) => s.ok).length;
       const total = (d.steps ?? []).length;
       const mismatch = (d.issues ?? []).some((i: ApplyIssue) => i.code === "fill-mismatch");
-      if (cliId() && total > 0 && (okCount === 0 || (mismatch && okCount < total / 2))) {
+      if (total > 0 && (okCount === 0 || (mismatch && okCount < total / 2))) {
         await agentFillRef.current();
       }
     } catch {
@@ -296,7 +287,7 @@ export function ApplyProvider({ children }: { children: React.ReactNode }) {
     setError("");
     setStatus("filling");
     try {
-      const r = await fetch("/api/apply/drive", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: sessionId.current, cliId: cliId(), goal: "full", answers: ans }) });
+      const r = await fetch("/api/apply/drive", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: sessionId.current, goal: "full", answers: ans }) });
       if (!r.body) {
         setError("The agent couldn't start filling.");
         setStatus("error");

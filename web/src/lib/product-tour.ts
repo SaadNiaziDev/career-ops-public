@@ -96,7 +96,7 @@ export const TOUR_PHASES: Record<TourPhaseId, TourPhase> = {
       },
       {
         target: "[data-co-tour='workers']",
-        title: "Background workers",
+        title: "AI providers",
         content: "Evaluations, PDFs, and scans run here as background jobs. Open the sheet to watch progress or cancel a job.",
         placement: "left",
       },
@@ -306,12 +306,12 @@ export const TOUR_PHASES: Record<TourPhaseId, TourPhase> = {
     id: "config",
     route: "/config",
     label: "Config",
-    summary: "Background workers, API keys, profile.yml, scoring weights, and appearance.",
+    summary: "API keys, profile.yml, scoring weights, and appearance.",
     steps: [
       {
         target: "[data-co-tour='config-worker']",
-        title: "Background workers & keys",
-        content: "Background workers run behind the UI. Set timeouts, worker concurrency, and provider keys for AI Hunt.",
+        title: "AI provider keys",
+        content: "Add provider keys for evaluations, drafting, application planning, and AI Hunt.",
         disableBeacon: true,
         placement: "bottom",
       },

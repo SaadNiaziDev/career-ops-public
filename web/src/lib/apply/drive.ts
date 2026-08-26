@@ -6,7 +6,7 @@ import type { DriveStep } from "./issue";
 export type { DriveStep };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// AGENTIC DRIVE LOOP — the backend gets "as intelligent as Claude Code + Playwright":
+// AGENTIC DRIVE LOOP — the provider interprets a Playwright snapshot:
 // observe (ref-tagged snapshot) → the LLM picks ONE action → WE execute it on OUR
 // headed session → observe again → adapt. We orchestrate the loop (CLI-agnostic in
 // principle; Claude-first via --resume) and execute every action ourselves, so:
@@ -54,8 +54,8 @@ async function snapshot(frame: Frame): Promise<{ text: string; n: number }> {
 
 /** One planner turn. Claude uses resume for cheap loop context; other CLIs get
  *  the full current snapshot each turn and return a single JSON action. */
-async function plannerTurn(cliId: string, prompt: string): Promise<string> {
-  return completeAiPrompt(prompt, cliId);
+async function plannerTurn(prompt: string): Promise<string> {
+  return completeAiPrompt(prompt);
 }
 
 type Action = { action: string; ref?: string; text?: string; value?: string; reason?: string };
@@ -75,7 +75,6 @@ function parseAction(out: string): Action | null {
  *  appears (hybrid hand-back). `emit` streams each step to the UI. */
 export async function driveSession(
   page: Page,
-  cliId: string,
   goal: "reach" | "full",
   isFormReady: () => Promise<boolean>,
   emit: (s: DriveStep) => void,
@@ -127,7 +126,7 @@ ${snap.text}
 
 Reply ONE action JSON.`;
 
-    const out = await plannerTurn(cliId, prompt).catch(() => "");
+    const out = await plannerTurn(prompt).catch(() => "");
     const act = parseAction(out);
     if (!act) {
       const s: DriveStep = { turn, action: "parse-error", detail: out.slice(0, 80), thumb: await shot() };

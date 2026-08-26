@@ -9,7 +9,6 @@ import { WeightsEditor } from "@/components/config/weights-editor";
 import { Md3Segmented } from "@/components/ui/md3-segmented";
 import { Md3Switch } from "@/components/ui/md3-switch";
 import { useTheme } from "@/components/providers/theme-provider";
-import { readCliConfig, writeCliConfig, CONFIG_KEY } from "@/lib/cli-config";
 import { cn } from "@/lib/cn";
 import { ProductTourControls } from "@/components/product-tour/product-tour-host";
 
@@ -22,52 +21,29 @@ import { ProductTourControls } from "@/components/product-tour/product-tour-host
 
 const SECTIONS = [
   { id: "appearance", label: "Appearance", icon: "palette", file: "this browser" },
-  { id: "engines", label: "Engines & keys", icon: "memory", file: `${CONFIG_KEY} · .env` },
+  { id: "engines", label: "AI keys", icon: "key", file: ".env" },
   { id: "profile", label: "Profile & ranking", icon: "badge", file: "config/profile.yml · portals.yml" },
   { id: "data", label: "Data", icon: "database", file: "data/ · reports/" },
 ] as const;
 
 type SectionId = (typeof SECTIONS)[number]["id"];
 
-type LocalSettings = { logos: boolean; runTimeout: number; maxWorkers: number; cliId: string };
-type DetectedEngine = { id: string; name: string; installed: boolean; path: string | null };
+type LocalSettings = { logos: boolean };
+const CONFIG_KEY = "career-ops:config";
 
 export function ConfigForm() {
   const { theme, contrast, reduceMotion, setTheme, setContrast, setReduceMotion } = useTheme();
   const [activeSection, setActiveSection] = useState<SectionId>("appearance");
-  const [local, setLocal] = useState<LocalSettings>({ logos: true, runTimeout: 230, maxWorkers: 3, cliId: "" });
+  const [local, setLocal] = useState<LocalSettings>({ logos: true });
   const [savedLocal, setSavedLocal] = useState<LocalSettings>(local);
-  const [engines, setEngines] = useState<DetectedEngine[] | null>(null);
   const [stats, setStats] = useState({ jobs: 0, reports: 0, contacts: 0 });
 
   useEffect(() => {
-    const cfg = readCliConfig();
-    const next: LocalSettings = {
-      logos: typeof cfg.logos === "boolean" ? cfg.logos : true,
-      runTimeout: typeof cfg.runTimeout === "number" ? cfg.runTimeout : 230,
-      maxWorkers: typeof cfg.maxWorkers === "number" ? cfg.maxWorkers : 3,
-      cliId: cfg.cliId ?? "",
-    };
+    let cfg: Record<string, unknown> = {};
+    try { cfg = JSON.parse(localStorage.getItem(CONFIG_KEY) || "{}"); } catch { /* defaults */ }
+    const next: LocalSettings = { logos: typeof cfg.logos === "boolean" ? cfg.logos : true };
     setLocal(next);
     setSavedLocal(next);
-  }, []);
-
-  useEffect(() => {
-    fetch("/api/clis")
-      .then((r) => r.json())
-      .then((d) => {
-        const list: DetectedEngine[] = d.clis ?? [];
-        setEngines(list);
-        const savedCli = readCliConfig().cliId;
-        const savedOk = savedCli && list.some((c) => c.id === savedCli && c.installed);
-        if (savedOk) return;
-        const first = list.find((c) => c.installed)?.id || "";
-        if (!first) return;
-        setLocal((p) => ({ ...p, cliId: first }));
-        setSavedLocal((p) => ({ ...p, cliId: first }));
-        writeCliConfig({ cliId: first, mode: "cli" });
-      })
-      .catch(() => setEngines([]));
   }, []);
 
   useEffect(() => {
@@ -89,7 +65,9 @@ export function ConfigForm() {
   );
 
   function save() {
-    writeCliConfig({ mode: "cli", ...local });
+    const previous = (() => { try { return JSON.parse(localStorage.getItem(CONFIG_KEY) || "{}"); } catch { return {}; } })();
+    localStorage.setItem(CONFIG_KEY, JSON.stringify({ ...previous, ...local }));
+    window.dispatchEvent(new CustomEvent("co-config-changed"));
     setSavedLocal(local);
   }
 
@@ -105,9 +83,6 @@ export function ConfigForm() {
     window.addEventListener("co-config-goto", onTour);
     return () => window.removeEventListener("co-config-goto", onTour);
   }, []);
-
-  const activeEngine = engines?.find((c) => c.installed);
-  const engineReady = !!activeEngine;
 
   return (
     <PageShell width="wide" className="config-page">
@@ -136,18 +111,9 @@ export function ConfigForm() {
         </nav>
 
         <div className="min-w-0 flex-1">
-          <p className="md-eyebrow">Settings · local files and worker engines</p>
+          <p className="md-eyebrow">Settings · local files and AI providers</p>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
             <h1 className="md-display-small-emphasized">Config</h1>
-            <span
-              className={cn(
-                "config-status-chip",
-                engineReady ? "config-status-chip--ready" : "config-status-chip--pending",
-              )}
-            >
-              <MaterialSymbol name={engineReady ? "bolt" : "schedule"} size={16} filled={engineReady} />
-              {engineReady ? "Background worker ready" : "Background worker unavailable"}
-            </span>
           </div>
 
           <div className="mt-4 flex gap-2 overflow-x-auto lg:hidden">
@@ -238,68 +204,10 @@ export function ConfigForm() {
 
           <ConfigGroup
             id="engines"
-            title="Background worker & keys"
-            file={`${CONFIG_KEY} · .env`}
+            title="AI provider keys"
+            file=".env"
             active={activeSection === "engines"}
           >
-            <ConfigRow
-              title="Background worker"
-              description={
-                <>
-                  Scoring, drafting, research, and apply planning run through a local worker selected automatically from <code className="font-mono text-xs">$PATH</code>.
-                </>
-              }
-            >
-              <button type="button" className="md3-btn-outlined min-h-10" onClick={() => window.location.reload()}>
-                <MaterialSymbol name="refresh" size={18} />
-                Re-detect
-              </button>
-            </ConfigRow>
-
-            <div className="mt-4 flex flex-col gap-2" data-co-tour="config-worker">
-              {engines === null ? (
-                <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">Checking local worker availability…</p>
-              ) : (
-                engines.map((engine) => (
-                  <div key={engine.id} className="flex items-center gap-3 rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-surface-container-high)] px-4 py-3">
-                    <MaterialSymbol name={engine.installed ? "check_circle" : "schedule"} size={20} filled={engine.installed} className={engine.installed ? "text-[var(--md-sys-color-primary)]" : "text-[var(--md-sys-color-outline)]"} />
-                    <span className="min-w-0 flex-1 text-sm font-medium">{engine.name}</span>
-                    <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]">{engine.installed ? "Available" : "Unavailable"}</span>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <ConfigDivider />
-
-            <ConfigRow title="Run timeout" description="Soft limit — partial results are kept when it fires">
-              <div className="flex w-full max-w-xs items-center gap-3">
-                <input
-                  type="range"
-                  min={60}
-                  max={600}
-                  step={10}
-                  value={local.runTimeout}
-                  onChange={(e) => setLocal((p) => ({ ...p, runTimeout: Number(e.target.value) }))}
-                  className="min-w-0 flex-1 accent-[var(--md-sys-color-primary)]"
-                />
-                <span className="w-16 text-right font-mono text-sm tabular-nums">{local.runTimeout}s</span>
-              </div>
-            </ConfigRow>
-
-            <ConfigDivider />
-
-            <ConfigRow title="Max parallel workers" description="Above 3 the engines start competing for rate limits">
-              <Md3Segmented
-                value={String(local.maxWorkers) as "1" | "2" | "3" | "4"}
-                onChange={(v) => setLocal((p) => ({ ...p, maxWorkers: Number(v) }))}
-                aria-label="Max parallel workers"
-                options={(["1", "2", "3", "4"] as const).map((n) => ({ value: n, label: n }))}
-              />
-            </ConfigRow>
-
-            <ConfigDivider />
-
             <div>
               <p className="text-base font-semibold">Provider keys</p>
               <p className="mb-4 mt-1 text-[13px] text-[var(--md-sys-color-outline)]">
@@ -356,17 +264,6 @@ export function ConfigForm() {
             </div>
           </ConfigGroup>
 
-          {engineReady && activeEngine && (
-            <div className="mt-6 flex items-center gap-4 rounded-[var(--md-sys-shape-corner-extra-large)] bg-[var(--md-sys-color-surface-container-high)] px-5 py-4">
-              <MaterialSymbol name="memory" size={24} className="text-[var(--md-sys-color-primary)]" />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">
-                  {activeEngine.name} detected at <code className="font-mono text-xs">{activeEngine.path || "local PATH"}</code>
-                </p>
-                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">Selected automatically for background work.</p>
-              </div>
-            </div>
-          )}
         </div>
       </div>
 

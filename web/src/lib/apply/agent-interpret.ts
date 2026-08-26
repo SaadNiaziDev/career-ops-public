@@ -77,8 +77,8 @@ Return ONLY a JSON array, no prose, no code fence:
 [{"n":0,"skip":false,"label":"First Name","type":"text","options":[],"required":true}, ...]`;
 }
 
-async function runPlanner(cliId: string, prompt: string): Promise<string> {
-  return completeAiPrompt(prompt, cliId);
+async function runPlanner(prompt: string): Promise<string> {
+  return completeAiPrompt(prompt);
 }
 
 type Interpreted = { n: number; skip?: boolean; label?: string; type?: string; options?: string[]; required?: boolean };
@@ -86,11 +86,11 @@ type Interpreted = { n: number; skip?: boolean; label?: string; type?: string; o
 /** The agentic interpreter: capture the live form, let the LLM read+classify it,
  *  re-tag the chosen controls with data-co-field, and return clean ApplyField[].
  *  Returns [] if the CLI is missing or interpretation fails (caller falls back). */
-export async function agentInterpretForm(frame: Frame, cliId: string, title: string): Promise<ApplyField[]> {
+export async function agentInterpretForm(frame: Frame, title: string): Promise<ApplyField[]> {
   const cands = await captureCandidates(frame).catch(() => [] as Cand[]);
   if (!cands.length) return [];
 
-  const plannerText = await runPlanner(cliId, buildPrompt(title, cands)).catch(() => "");
+  const plannerText = await runPlanner(buildPrompt(title, cands)).catch(() => "");
   const m = plannerText.match(/\[[\s\S]*\]/);
   if (!m) return [];
   let parsed: Interpreted[];

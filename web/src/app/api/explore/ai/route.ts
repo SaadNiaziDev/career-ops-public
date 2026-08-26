@@ -27,14 +27,13 @@ Follow modes/discover.md exactly. You are running headless for the web:
 `;
 
 export async function POST(req: Request) {
-  let body: { query?: string; cliId?: string };
+  let body: { query?: string };
   try {
     body = await req.json();
   } catch {
     return Response.json({ error: "bad json" }, { status: 400 });
   }
   const query = (body.query || "").trim();
-  const requestedCliId = body.cliId;
   if (!query) return Response.json({ error: "query required" }, { status: 400 });
 
   // Read the CANONICAL mode at request time — single source of truth, never a
@@ -56,7 +55,7 @@ export async function POST(req: Request) {
   const prompt = `${mode}${OUTPUT_CONTRACT}${memoryLine}${knownBlock}\n\n--- USER INTENT ---\n${query}\n`;
 
   let stream: ReadableStream<Uint8Array>;
-  try { stream = await streamAiPrompt(prompt, requestedCliId, { webSearch: true }); } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "AI provider unavailable" }, { status: 503 }); }
+  try { stream = await streamAiPrompt(prompt, undefined, { webSearch: true }); } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "AI provider unavailable" }, { status: 503 }); }
 
   return new Response(stream, {
     headers: {

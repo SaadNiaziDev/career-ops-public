@@ -69,12 +69,7 @@ export async function collect(): Promise<Diag> {
   } catch {
     /* best-effort */
   }
-  let cli = "";
-  try {
-    cli = JSON.parse(localStorage.getItem("career-ops:config") || "{}").cliId || "";
-  } catch {
-    /* none */
-  }
+  const cli = "web-api";
   return {
     version,
     coreVersion,

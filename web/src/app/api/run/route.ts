@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 800;
 
 export async function POST(req: Request) {
-  let body: { kind?: string; input?: string; cliId?: string };
+  let body: { kind?: string; input?: string };
   try { body = await req.json(); } catch { return Response.json({ error: "bad json" }, { status: 400 }); }
   const kind = body.kind || "evaluate";
   const input = String(body.input || "").trim();
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
       const writeToken = kind === "evaluate" || kind === "pdf" ? acquireTrackerWrite() : null;
       try {
         send({ type: "status", label: "Web service working" });
-        const result = await runAction(kind, input, body.cliId);
+        const result = await runAction(kind, input);
         send({ type: "text", text: result.text });
         send({ type: "done", tokens: 0, costUsd: null, reportN: result.reportN });
       } catch (error) {

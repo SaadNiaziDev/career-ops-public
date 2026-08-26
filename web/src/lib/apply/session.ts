@@ -173,7 +173,7 @@ async function nudgeScroll(page: Page): Promise<void> {
   await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
 }
 
-export async function openSession(url: string, cliId?: string, forceAgent?: boolean, noApplyBtn?: boolean): Promise<{ id: string; title: string; fields: ApplyField[]; shots: string[]; issues: ApplyIssue[]; needsDrive?: boolean }> {
+export async function openSession(url: string, forceAgent?: boolean, noApplyBtn?: boolean): Promise<{ id: string; title: string; fields: ApplyField[]; shots: string[]; issues: ApplyIssue[]; needsDrive?: boolean }> {
   prune();
   if (globalThis.__coIdleTimer) clearTimeout(globalThis.__coIdleTimer); // someone's active
   const browser = await headedBrowser();
@@ -238,9 +238,9 @@ export async function openSession(url: string, cliId?: string, forceAgent?: bool
   let aiInterpreted = false;
   // Opt-in: ALWAYS interpret with AI (max robustness, ignores the deterministic
   // result) — for users who'd rather pay tokens than risk a heuristic miss.
-  if (forceAgent && cliId) {
+  if (forceAgent) {
     const aiFrame = await richestControlFrame(page);
-    const aiFields = await agentInterpretForm(aiFrame, cliId, form.title || (await page.title().catch(() => ""))).catch(() => [] as ApplyField[]);
+    const aiFields = await agentInterpretForm(aiFrame, form.title || (await page.title().catch(() => ""))).catch(() => [] as ApplyField[]);
     if (aiFields.length) {
       frame = aiFrame;
       form = { ...form, fields: aiFields };
@@ -259,7 +259,7 @@ export async function openSession(url: string, cliId?: string, forceAgent?: bool
     // Driveable (controls present, not a hard block) + we have an agent → KEEP the
     // session open and hand off to the STREAMED drive route, so the user watches
     // the agent reach the form live (/api/apply/drive). Otherwise abort.
-    if (cliId && why.code === "no-form") {
+    if (why.code === "no-form") {
       const id = `apply-${crypto.randomUUID()}`;
       const title = form.title || (await page.title().catch(() => "")) || "Application";
       SESSIONS.set(id, { id, url, title, fields: [], context, page, frame, createdAt: Date.now(), formShot: shots[shots.length - 1] });
@@ -314,15 +314,15 @@ export function isApplicationFormFn(form: ExtractedForm): boolean {
 /** After the streamed drive loop reaches a form, extract+enrich it (Tier-3
  *  interpret as a last resort), UPDATE the open session, and return the fields +
  *  issues. Returns null if no real application form materialised. */
-export async function finalizeDrivenSession(id: string, cliId?: string): Promise<{ title: string; fields: ApplyField[]; issues: ApplyIssue[] } | null> {
+export async function finalizeDrivenSession(id: string): Promise<{ title: string; fields: ApplyField[]; issues: ApplyIssue[] } | null> {
   const s = SESSIONS.get(id);
   if (!s) return null;
   let { frame, form } = await pickFormFrame(s.page);
   await enrichFromAts(s.url, form.fields);
   let aiInterpreted = false;
-  if (!looksLikeApplicationForm(form) && cliId) {
+  if (!looksLikeApplicationForm(form)) {
     const aiFrame = await richestControlFrame(s.page);
-    const aiFields = await agentInterpretForm(aiFrame, cliId, form.title || s.title).catch(() => [] as ApplyField[]);
+    const aiFields = await agentInterpretForm(aiFrame, form.title || s.title).catch(() => [] as ApplyField[]);
     if (aiFields.length && looksLikeApplicationForm({ title: form.title, url: form.url, fields: aiFields })) {
       frame = aiFrame;
       form = { ...form, fields: aiFields };

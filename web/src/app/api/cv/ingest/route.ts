@@ -64,21 +64,18 @@ function localResponse(markdown: string, trace = "Reading your CV…") {
 
 export async function POST(req: Request) {
   const ctype = req.headers.get("content-type") || "";
-  let cliId = "";
   let promptSource = "";
   let extractedText = "";
 
   try {
     if (ctype.includes("application/json")) {
-      const body = (await req.json()) as { text?: string; cliId?: string };
-      cliId = body.cliId || "";
+      const body = (await req.json()) as { text?: string };
       const text = (body.text || "").trim();
       if (!text) return Response.json({ error: "empty cv text" }, { status: 400 });
       extractedText = text;
       promptSource = TEXT_SRC(text);
     } else if (ctype.includes("multipart/form-data")) {
       const form = await req.formData();
-      cliId = String(form.get("cliId") || "");
       const file = form.get("file");
       if (!(file instanceof File)) return Response.json({ error: "no file" }, { status: 400 });
       if (/\.docx$/i.test(file.name)) {
@@ -111,7 +108,7 @@ export async function POST(req: Request) {
   const prompt = ingestPrompt(promptSource);
   let stream: ReadableStream<Uint8Array>;
   try {
-    stream = await streamAiPrompt(prompt, cliId);
+    stream = await streamAiPrompt(prompt);
   } catch (e) {
     if (extractedText) return localResponse(extractedText);
     return Response.json({ error: e instanceof Error ? e.message : "AI provider unavailable" }, { status: 503 });

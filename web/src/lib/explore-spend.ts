@@ -9,7 +9,7 @@
 const KEY = "career-ops:explore-spend";
 const KEEP = 5;
 
-/** Typical Claude Code hunt: ~4 searches, ~6 page fetches. Used until we have real data. */
+/** Typical provider-backed hunt: ~4 searches, ~6 page fetches. Used until we have real data. */
 const DEFAULT_USD = 0.05;
 
 export type SpendSample = { usd: number; tokens: number; at: number };

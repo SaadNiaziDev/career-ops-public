@@ -72,13 +72,13 @@ function extractJsonObject(text: string): { obj: Record<string, unknown> | null;
 // exit code/signal, parse outcome) so a stuck/empty prefill is observable on the
 // page AND written to <root>/.career-ops-web/apply-prefill.log for debugging.
 export async function POST(req: Request) {
-  let body: { sessionId?: string; cliId?: string };
+  let body: { sessionId?: string };
   try {
     body = await req.json();
   } catch {
     return Response.json({ error: "bad json" }, { status: 400 });
   }
-  const { sessionId, cliId: requestedCliId } = body;
+  const { sessionId } = body;
   const t0 = Date.now();
   const encoder = new TextEncoder();
   const logPath = path.join(careerOpsRoot(), ".career-ops-web", "apply-prefill.log");
@@ -112,7 +112,7 @@ export async function POST(req: Request) {
         controller.close();
       };
       try {
-        fs.appendFileSync(logPath, `\n===== prefill ${new Date(t0).toISOString()} session=${sessionId} engine=${requestedCliId || "default"} =====\n`);
+        fs.appendFileSync(logPath, `\n===== prefill ${new Date(t0).toISOString()} session=${sessionId} =====\n`);
       } catch {
         /* ignore */
       }
@@ -147,7 +147,7 @@ Output ONLY a compact JSON object mapping each field id → {"value": "...", "ne
 
       log(`Form: "${s.title}" · ${s.fields.length} fields · prompt ${prompt.length} chars · memory ${mem.length} chars`);
       log(`Provider request started`);
-      const plannerText = await completeAiPrompt(prompt, requestedCliId).catch((error) => {
+      const plannerText = await completeAiPrompt(prompt).catch((error) => {
         log(`provider error: ${error instanceof Error ? error.message : String(error)}`);
         return "";
       });

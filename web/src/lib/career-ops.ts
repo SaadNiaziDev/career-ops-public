@@ -18,16 +18,6 @@ export function careerOpsRoot(): string {
   return path.resolve(process.cwd(), "..");
 }
 
-/**
- * Absolute path to a core root script (e.g. doctor, verify-portals). The `.mjs`
- * is assembled here from the bare name so the literal never appears as a direct
- * `execFile`/`spawn` argument — Next's bundler statically traces such literals
- * as module imports and fails the production build otherwise.
- */
-export function rootScript(nameNoExt: string): string {
-  return path.join(careerOpsRoot(), `${nameNoExt}.mjs`);
-}
-
 function read(rel: string): string | null {
   try {
     return fs.readFileSync(path.join(careerOpsRoot(), rel), "utf8");
