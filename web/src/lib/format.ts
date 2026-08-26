@@ -1,9 +1,8 @@
 // Pure, node-free helpers shared by server and client components (no fs/path
 // imports here — career-ops.ts holds the filesystem reads). Aligned with the
-// core: normalize-statuses.mjs (aliases) + the Go TUI dashboard (score/status
-// colours = the current state-of-the-art).
+// Status aliases and score colours shared by server and client components.
 
-// Spanish + legacy aliases → canonical English tokens (normalize-statuses.mjs).
+// Spanish and legacy aliases map to canonical English tokens.
 const STATUS_ALIAS: Record<string, string> = {
   evaluada: "EVALUATED",
   evaluado: "EVALUATED",

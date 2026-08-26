@@ -66,7 +66,7 @@ export function PortalsView() {
 
       {res && !res.available && (
         <p className="md3-alert md3-alert--warning mt-4">
-          <code>verify-portals.mjs</code> not found — this needs a complete career-ops checkout.
+          Portal health checks are temporarily unavailable.
         </p>
       )}
       {res && res.available && !res.configured && (

@@ -39,7 +39,7 @@ export type AiCost = {
   /** What this run was quoted before it started (blueprint S04 · gap 6). */
   estUsd?: number;
   estBasis?: SpendEstimate["basis"];
-  /** What the CLI actually reported once it finished. */
+  /** What the provider reported once it finished. */
   usd?: number;
   tokens?: number;
 };

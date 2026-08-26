@@ -6,7 +6,7 @@ UI-only local job search automation. Primary surface: `npm run web:dev` → http
 
 - [Node.js](https://nodejs.org) 18+
 - `git`
-- Optional AI engine — [Claude Code](https://claude.ai/code), Codex, or Cursor for scoring, drafting, and research
+- Optional Anthropic or OpenRouter API key for scoring, drafting, and research
 - Playwright Chromium for PDF generation and browser-heavy workflows
 
 ## Quick Start
@@ -14,13 +14,12 @@ UI-only local job search automation. Primary surface: `npm run web:dev` → http
 ```bash
 git clone https://github.com/SaadNiaziDev/career-ops-public.git career-ops
 cd career-ops
-npm install
-npm run web:install
-npx playwright install chromium
-npm run web:dev
+npm run install:web
+npx --prefix web playwright install chromium
+npm run dev
 ```
 
-Open http://localhost:3000. On first run, a setup wizard walks you through **(1) picking an optional AI engine** and **(2) adding your CV** (PDF, `.md`, or paste). See [README.md](../README.md#how-to-get-cvmd-and-the-other-markdown-files) for other ways to gather the markdown files.
+Open http://localhost:3000. On first run, the setup wizard walks you through adding an optional API key and importing your CV (PDF, `.md`, or paste).
 
 Or set it up by hand:
 
@@ -40,7 +39,7 @@ Use the web UI for the full loop:
 | Portal scan | Explore |
 | Pipeline health and status changes | Pipeline |
 | Generate PDF | CV or a report action |
-| Configure engines, keys, profile, and exports | Config |
+| Configure API keys, profile, and exports | Config |
 
 ## Personal data stays local
 

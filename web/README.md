@@ -8,26 +8,25 @@ Requires Node 20+.
 
 ```bash
 # From repo root (first time)
-npm install
-npm run web:install
+npm run install:web
 
 # Launch the UI
-npm run web:dev
+npm run dev
 ```
 
 Open http://localhost:3000.
 
 Point at another checkout with `CAREER_OPS_ROOT=/path/to/career-ops` in `web/.env.local`.
 
-## AI engines
+## AI providers
 
-Background workers (evaluate, PDF, research, drafts) can run through **Claude Code**, **Codex**, or **Cursor Agent** — pick one in **Config**. These engines are implementation details behind UI buttons, not separate user workflows.
+Evaluation, research, and drafting use an Anthropic or OpenRouter API key configured in **Config**. Deterministic workflows such as tracking, scanning, PDF rendering, and liveness checks run locally.
 
 ## Features
 
 - **Today** — follow-ups, fresh matches, roles awaiting a decision
 - **Add job** — paste a URL; evaluate, add to inbox, or AI-search similar roles
-- **Explore** — free reverse-ATS scan; optional AI hunt (requires a configured AI engine)
+- **Explore** — free reverse-ATS scan; optional AI hunt (requires a configured AI provider)
 - **Pipeline** — inbox triage, tracker, reports, status updates
 - **Outreach** — contacts ledger + cover/email/contact drafts per role
 - **Apply kit** — tailored CV (PDF), cover letter, recruiter email, find contacts (one-click on each report)
@@ -43,6 +42,6 @@ Background workers (evaluate, PDF, research, drafts) can run through **Claude Co
 ## Development
 
 ```bash
-npm run web:typecheck
-npm run web:build
+npm run typecheck
+npm run build
 ```

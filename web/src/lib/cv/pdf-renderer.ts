@@ -3,7 +3,7 @@ import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Browser } from "playwright-core";
+import { chromium, type Browser } from "playwright";
 import { careerOpsRoot } from "@/lib/career-ops";
 
 const PAGE_MARGIN = "0.6in";
@@ -52,17 +52,9 @@ async function inlineLocalFonts(html: string): Promise<string> {
   return html.replace(ref, (match, _quote, name) => replacements.get(name) || match);
 }
 
-async function loadChromium(): Promise<{ launch(options: { headless: boolean; executablePath?: string }): Promise<Browser> }> {
-  const moduleUrl = pathToFileURL(path.join(careerOpsRoot(), "node_modules", "playwright", "index.js")).href;
-  const playwright = await import(moduleUrl) as { chromium?: { launch: (options: { headless: boolean; executablePath?: string }) => Promise<Browser> }; default?: { chromium?: { launch: (options: { headless: boolean; executablePath?: string }) => Promise<Browser> } } };
-  const chromium = playwright.chromium || playwright.default?.chromium;
-  if (!chromium) throw new Error("Playwright Chromium is not available");
-  return chromium;
-}
-
 export async function renderHtmlToPdf(html: string, outputPath: string, format: "a4" | "letter"): Promise<Uint8Array> {
   await mkdir(path.dirname(outputPath), { recursive: true }); html = await inlineLocalFonts(injectPrintPageCss(html, format)); const temp = path.join(os.tmpdir(), `co-cv-render-${crypto.randomUUID()}.html`); await writeFile(temp, html, "utf8");
   let browser: Browser | null = null;
-  try { const chromium = await loadChromium(); browser = await chromium.launch({ headless: true, ...(process.env.CHROME_EXECUTABLE_PATH ? { executablePath: process.env.CHROME_EXECUTABLE_PATH } : {}) }); const page = await browser.newPage(); await page.goto(pathToFileURL(temp).href, { waitUntil: "load" }); await page.evaluate(() => document.fonts.ready); const pdf = await page.pdf({ printBackground: true, margin: { top: "0", right: "0", bottom: "0", left: "0" }, preferCSSPageSize: true }); await writeFile(outputPath, pdf); return pdf;
+  try { browser = await chromium.launch({ headless: true, ...(process.env.CHROME_EXECUTABLE_PATH ? { executablePath: process.env.CHROME_EXECUTABLE_PATH } : {}) }); const page = await browser.newPage(); await page.goto(pathToFileURL(temp).href, { waitUntil: "load" }); await page.evaluate(() => document.fonts.ready); const pdf = await page.pdf({ printBackground: true, margin: { top: "0", right: "0", bottom: "0", left: "0" }, preferCSSPageSize: true }); await writeFile(outputPath, pdf); return pdf;
   } finally { if (browser) await browser.close().catch(() => {}); await unlink(temp).catch(() => {}); }
 }

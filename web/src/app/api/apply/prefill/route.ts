@@ -66,7 +66,7 @@ function extractJsonObject(text: string): { obj: Record<string, unknown> | null;
   return { obj: null, truncated: true };
 }
 
-// AI pre-fill (STREAMING NDJSON). The user's BYO CLI (read-only PLANNER — no
+// AI pre-fill (streaming NDJSON). The configured provider is read-only and cannot
 // browser access) drafts an answer per field from cv.md / profile / the job's
 // report. We stream a live diagnostic log of every step (spawn, heartbeats,
 // exit code/signal, parse outcome) so a stuck/empty prefill is observable on the

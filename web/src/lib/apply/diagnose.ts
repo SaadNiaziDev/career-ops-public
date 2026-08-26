@@ -1,4 +1,4 @@
-import type { Page, Frame } from "playwright-core";
+import type { Page, Frame } from "playwright";
 import type { ApplyField } from "./extract";
 import type { ApplyIssue } from "./issue";
 

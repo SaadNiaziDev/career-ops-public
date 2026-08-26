@@ -119,7 +119,7 @@ export function ExplorerView({
   const showPhase = (p: typeof phase) => phase === p && ownsResults;
 
   // Scan tab with no live run of its own falls back to what the portal scanners
-  // (scan.mjs / workers) wrote to pipeline.md — same cards, same actions.
+  // Scan results in pipeline.md use the same cards and actions.
   const scanFindOffers: EnrichedOffer[] = scans.finds.map((f) => ({
     url: f.url,
     company: f.company,
@@ -296,7 +296,7 @@ export function ExplorerView({
 }
 
 /** What the portal scanners already found, as the Scan tab's standing result set.
- *  These live in pipeline.md (written by scan.mjs / workers), so unlike an in-browser
+ * These live in pipeline.md, so unlike an in-browser
  *  run they survive reloads — they are the Scan tab's answer when it has no live run. */
 function ScanFindsSection({
   offers,

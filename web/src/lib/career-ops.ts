@@ -144,7 +144,7 @@ function readScanMeta(): Map<string, { firstSeen: string; portal: string }> {
 /**
  * Pending inbox rows a scanner added within the last `days`, newest first.
  * Explore runs its own in-browser sweep whose results never touch disk, so
- * without this the CLI/portal scans (`scan.mjs` → pipeline.md) are invisible
+ * without this portal scan results in pipeline.md are invisible
  * there. Rows with no scan-history entry (hand-pasted URLs) are left out —
  * this is "what the scanner found", not "everything pending".
  */
@@ -190,8 +190,7 @@ export type Application = {
 /**
  * Parse data/applications.md — the tracker table (source of truth).
  * The header-aware parsing lives in the typed tracker-table service, which resolves headers
- * through the SAME alias table the Node tooling uses (tracker-aliases.json,
- * exported by tracker-parse.mjs as HEADER_ALIASES) — one shared source, no
+ * through the alias table in tracker-aliases.json — one shared source, no
  * web-side mirror to drift (#954, PR #1598 review).
  */
 export function readApplications(): Application[] {
@@ -225,22 +224,22 @@ function readReportDetails(n: string): { location?: string; url?: string } {
 
 /**
  * Server-side lifecycle of the user's setup — mirrors the prerequisite list that
- * doctor.mjs uses (cv.md, config/profile.yml, modes/_profile.md, portals.yml), by
+ * uses (cv.md, config/profile.yml, modes/_profile.md, portals.yml), by
  * plain file-stat (no subprocess). Drives the home branch: first-run (no CV) →
  * the CV takeover; in-between (CV but no profile) → gentle nudges; established.
  */
 export type LifecyclePhase = "first-run" | "in-between" | "established";
 /**
- * Server-side lifecycle, mirroring the core doctor.mjs prerequisite list with the
+ * Server-side lifecycle using the canonical prerequisite list with the
  * SAME existsSync semantics (the SSOT the OnboardingBanner already reads via
  * /api/doctor). The 4 user-layer prereqs: cv.md, config/profile.yml,
  * modes/_profile.md, portals.yml.
- *   - first-run  → no cv.md yet: the onboarding wizard (CLI + CV dropzone).
+ *   - first-run  → no cv.md yet: the onboarding wizard and CV dropzone.
  *   - in-between → has cv but setup incomplete: dashboard + the nudge banner.
  *   - established → all 4 prereqs present.
- * onboardingNeeded mirrors doctor.mjs: true if ANY prereq is missing → show banner.
+ * onboardingNeeded is true if any prerequisite is missing.
  */
-/** Auto-copy user-layer templates (portals.yml, modes/_profile.md, …) — same rules as doctor.mjs --json. */
+/** Seed missing user-layer files from their templates. */
 export function ensureOnboardingTemplates(): string[] {
   const root = careerOpsRoot();
   const autoCopied: string[] = [];
@@ -392,9 +391,9 @@ export function readRankingSignals(): { sample_size: number; insights: string[] 
   }
 }
 
-/** The CANONICAL user-customization file the CLI/TUI reads. Durable facts the
+/** The canonical user-customization file. Durable facts the
  *  web assistant learns go HERE (single source of truth) inside a managed marker
- *  block — so the CLI sees them too. No web-only memory store (that would drift). */
+ * block keeps separate from hand-written profile content. */
 export function profilePath(): string {
   return path.join(careerOpsRoot(), "modes", "_profile.md");
 }

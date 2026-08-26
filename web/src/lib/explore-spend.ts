@@ -4,7 +4,7 @@
 // runs and its actual spend AFTER, in the same row. The estimate is only honest
 // if it comes from this machine's own history, so the first run quotes a
 // documented typical figure and every run after quotes the rolling mean of what
-// this user's CLI actually charged.
+// this user's configured provider actually charged.
 
 const KEY = "career-ops:explore-spend";
 const KEEP = 5;

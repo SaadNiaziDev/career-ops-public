@@ -2,8 +2,7 @@
 # =============================================================================
 # ONBOARDING — create your portals.yml:
 #   1. Web UI: saving your CV auto-copies templates/portals.example.yml → portals.yml
-#   2. CLI:     node doctor.mjs --json   (or npm run doctor — also auto-copies)
-#   3. Manual:  cp templates/portals.example.yml portals.yml
+#   2. Manual:  copy templates/portals.example.yml to portals.yml
 #
 # Then customize:
 #   • title_filter.positive — YOUR target role keywords (required for good scans)
@@ -12,7 +11,7 @@
 #   • location_filter       — geography gate (optional)
 #   • enabled: false        — on companies you don't care about
 #
-# Used by /career-ops scan to discover new offers automatically.
+# Used by Explore to discover new offers.
 # =============================================================================
 #
 # Strategy (4 levels):
@@ -539,49 +538,7 @@ search_queries:
 
 # -- Tracked companies --
 # Companies whose career pages are checked directly.
-# scan_method: playwright (default), websearch, local_parser
-# For Greenhouse companies, add api: field for faster structured JSON access.
-#
-# Provider routing (scan.mjs):
-#   By default each entry is auto-detected from `careers_url` against the
-#   loaded providers in providers/*.mjs (local-parser, ashby, greenhouse, lever).
-#   local-parser runs first when parser.command + parser.script are set.
-#
-#   Optional fields on a tracked_companies entry:
-#     provider: <id>     — force a specific provider, skipping detect().
-#     transport: http    — reserved for future transports. Defaults to http.
-#
-# For SSR/static career pages, add parser.command + parser.script. The command
-# can be python3, node, or another local executable. The script must print JSON
-# jobs to stdout: [{ "title": "...", "url": "...", "location": "..." }]
-#
-# Generic local parser examples. Most parser scripts are company-specific and
-# already know their target careers URL. `args` are optional and can help the
-# parser author (reuse across companies, debug flags, JSON snapshots, etc.).
-#
-# JavaScript parser:
-# - name: Example JS Company
-#   careers_url: https://example.com/careers
-#   scan_method: local_parser
-#   parser:
-#     command: node
-#     script: scripts/parsers/example-js-company-jobs.js
-#     format: jobs-json-v1
-#   enabled: true
-#
-# Python parser:
-# - name: Example Python Company
-#   careers_url: https://example.org/jobs
-#   scan_method: local_parser
-#   parser:
-#     command: python3
-#     script: scripts/parsers/example_python_company_jobs.py
-#     format: jobs-json-v1
-#   enabled: true
-
-# ── Provider auto-detection ───────────────────────────────────────
-# scan.mjs auto-loads everything in providers/*.mjs and tries each
-# provider's detect() in order. URL patterns recognized:
+# Supported ATS sources are detected from careers_url. Recognized patterns:
 #
 #   greenhouse      job-boards(.eu)?.greenhouse.io/<slug>  (or api: field)
 #   ashby           jobs.ashbyhq.com/<slug>
@@ -917,8 +874,7 @@ search_queries:
 # unaffected. Combined with title normalization, this suppresses URL-new
 # duplicates caused by requisition URL changes and per-location title splits
 # ("Engineer (Berlin)" vs "Engineer"). It does not classify repost patterns or
-# produce `postingChurn` evidence; detect-reposts.mjs and company-history.mjs own
-# that post-tracking layer.
+# and prevents duplicates caused by requisition URL or title variations.
 #
 # company_aliases:
 #   Fin: [Intercom]
@@ -1861,11 +1817,7 @@ tracked_companies:
 
   - name: Retailo
     careers_url: https://retailo.zohorecruit.com/jobs/Careers
-    scan_method: local_parser
-    parser:
-      command: node
-      script: browser-extract.mjs
-      args: ["{careers_url}", "--mode", "listing", "--max", "60"]
+    scan_method: websearch
     scan_query: 'site:retailo.zohorecruit.com/jobs/Careers Engineer OR Frontend OR Backend OR "Full Stack"'
     notes: "Pakistan B2B commerce / retail-tech startup with engineering in major cities."
     enabled: true
@@ -1888,10 +1840,8 @@ tracked_companies:
   #
   # NOTE on scanning: Most Turkish companies below do NOT expose a
   # public ATS API (Greenhouse / Lever / Ashby) on their careers_url,
-  # so `scan.mjs` will filter them out automatically (it requires a
-  # detectable ATS). They are listed here as discovery aids — paste
-  # the URL of any specific role into `data/pipeline.md` and run
-  # `/career-ops pipeline`, which uses Playwright/WebFetch instead.
+  # so Explore cannot scan them through a structured ATS endpoint. They are
+  # listed as discovery aids; specific role URLs can still be added in the UI.
   # Only Getir (jobs.lever.co/getir) is currently scannable.
   #
   # Key Turkish market notes:

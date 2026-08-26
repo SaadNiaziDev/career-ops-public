@@ -1,12 +1,12 @@
 // Client-safe types + codec for the Explorer (job discovery). NO node imports —
 // both client components and server routes import this for the shared shapes, so
 // the filter contract, the discovered-offer shape, and the stream-event grammar
-// can never drift between the two halves. Server-only logic (spawning the scanner,
-// writing temp files) lives in lib/core/{scan,portals,pipeline}.ts.
+// can never drift between the two halves. Server-only logic lives in
+// lib/core/{scan,portals,pipeline}.ts.
 
 /**
  * Out-of-band usage line in the AI-hunt stream: `⟦co-usage⟧{"usd":…,"tokens":…}`.
- * The route emits it when the CLI reports a final result; the client strips
+ * The route emits it when the provider reports a final result; the client strips
  * every occurrence BEFORE the trace parser runs, so real spend can be shown
  * next to the estimate without ever being mistaken for narration.
  */
@@ -39,9 +39,7 @@ export const ATS_LABEL: Record<AtsSource, string> = {
   workday: "Workday",
 };
 
-/** The full UI filter state. The keyword/location lists mirror scan.mjs's
- *  buildTitleFilter / buildLocationFilter semantics; sinceDays/ats/limitPerAts map
- *  to scan-ats-full.mjs's --since / --ats / --limit. */
+/** The full filter state shared by the Explore client and scan service. */
 export type ExploreFilters = {
   positive: string[];
   negative: string[];
@@ -73,17 +71,17 @@ export type DiscoveredOffer = {
   postedAt: string;
   ats: string;
   source: string;
-  /** heuristic 0–100 fit score from scan.mjs fit-score.mjs (deterministic scan only) */
+  /** deterministic heuristic 0-100 fit score */
   fitScore?: number;
   /** human-readable ranking signal contributions (Phase 6) */
   fitSignalReasons?: string[];
   /** which positive keyword matched the title (transparency, e.g. "ai" in "Nail") */
   matchedKeyword?: string;
   /** optional free-text ranking signal preserved to pipeline.md by the canonical
-   *  writer (scan.mjs formatPipelineOffer). Generic and source-agnostic — an
+   * writer. Generic and source-agnostic — an
    *  importer can attach a note; the deterministic scan omits it. */
   note?: string;
-  // ── AI-search (modes/discover.md) additions — all optional, so the
+  // AI-search additions are optional, so the
   //    deterministic scan offer is unaffected (fields simply absent). ──
   /** present ONLY on AI offers. "live" = ATS API / Playwright confirmed open;
    *  "unconfirmed" = check inconclusive (non-ATS / blocked). Expired are dropped

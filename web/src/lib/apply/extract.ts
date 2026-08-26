@@ -1,4 +1,4 @@
-import type { Page, Frame } from "playwright-core";
+import type { Page, Frame } from "playwright";
 
 export type ApplyField = {
   id: string; // our stable handle, also set as data-co-field on the live element

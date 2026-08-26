@@ -1,4 +1,4 @@
-import type { Frame } from "playwright-core";
+import type { Frame } from "playwright";
 import { completeAiPrompt } from "@/lib/core/ai-provider";
 import type { ApplyField } from "./extract";
 
@@ -60,7 +60,7 @@ async function captureCandidates(frame: Frame): Promise<Cand[]> {
 
 const VALID_TYPES = new Set(["text", "email", "tel", "url", "number", "date", "textarea", "select", "radio", "checkbox", "file"]);
 
-/** Ask the planner CLI to interpret the captured controls into clean fields. */
+/** Ask the configured AI provider to interpret captured controls into clean fields. */
 function buildPrompt(title: string, cands: Cand[]): string {
   const lines = cands
     .map((c) => `[${c.n}] tag=${c.tag} type=${c.type}${c.req ? " required" : ""}${c.name ? ` name="${c.name}"` : ""}${c.placeholder ? ` placeholder="${c.placeholder}"` : ""}${c.aria ? ` aria="${c.aria}"` : ""}${c.opts.length ? ` options=[${c.opts.slice(0, 12).join(" | ")}]` : ""} | context: "${c.ctx}"`)
@@ -85,7 +85,7 @@ type Interpreted = { n: number; skip?: boolean; label?: string; type?: string; o
 
 /** The agentic interpreter: capture the live form, let the LLM read+classify it,
  *  re-tag the chosen controls with data-co-field, and return clean ApplyField[].
- *  Returns [] if the CLI is missing or interpretation fails (caller falls back). */
+ * Returns [] if no provider is configured or interpretation fails. */
 export async function agentInterpretForm(frame: Frame, title: string): Promise<ApplyField[]> {
   const cands = await captureCandidates(frame).catch(() => [] as Cand[]);
   if (!cands.length) return [];

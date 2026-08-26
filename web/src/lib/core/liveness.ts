@@ -1,12 +1,11 @@
-import { pathToFileURL } from "node:url";
-import { careerOpsRoot } from "@/lib/career-ops";
+import { chromium } from "playwright";
 import { checkLivenessViaApi } from "@/lib/core/liveness-api";
 import { checkUrlLiveness, newLivenessPage } from "@/lib/core/liveness-browser";
 
 /**
  * Post-filter for AI search candidates: reuse the core's zero-token ATS API
  * check, then Playwright for non-ATS / inconclusive URLs — same ladder as
- * check-liveness.mjs. Expired postings are dropped by the Explore UI before
+ * the shared liveness classifier. Expired postings are dropped by Explore before
  * the user sees them; active ones get verification: "live".
  */
 export type OfferLiveness = {
@@ -28,10 +27,6 @@ export function checkOffersLiveness(urls: string[]): Promise<OfferLiveness[]> {
     async function ensureBrowser(): Promise<string | null> {
       if (browser || !browserModule) return null;
       try {
-        const playwrightUrl = pathToFileURL(`${careerOpsRoot()}/node_modules/playwright/index.js`).href;
-        const playwright = await import(playwrightUrl);
-        const chromium = playwright.chromium || playwright.default?.chromium;
-        if (!chromium) throw new Error("Playwright Chromium is not available");
         browser = await chromium.launch({ headless: true });
         page = await browserModule.newLivenessPage(browser);
       } catch (error) {

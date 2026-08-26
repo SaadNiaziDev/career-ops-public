@@ -23,7 +23,7 @@ export type Shape = {
     pdfs?: number;
     followupsFile?: boolean;
   };
-  capabilities?: { scanJson?: boolean; trackerDelete?: boolean };
+  capabilities?: { scan?: boolean; trackerUpdates?: boolean };
 };
 
 export type Diag = {
@@ -32,7 +32,6 @@ export type Diag = {
   channel: string;
   sha: string;
   route: string;
-  cli: string;
   ua: string;
   viewport: string;
   logs: string[];
@@ -69,14 +68,12 @@ export async function collect(): Promise<Diag> {
   } catch {
     /* best-effort */
   }
-  const cli = "web-api";
   return {
     version,
     coreVersion,
     channel,
     sha,
     route: scrub(location.pathname + location.search),
-    cli,
     ua: navigator.userAgent,
     viewport: `${window.innerWidth}×${window.innerHeight}`,
     logs: recentLogs().map(scrub),
@@ -128,7 +125,7 @@ export function issueBody(d: Diag, description: string): string {
         `- **Setup:** ${s.setup?.phase || "?"}${s.setup?.missing?.length ? ` · missing: ${s.setup.missing.join(", ")}` : ""}`,
         `- **Inbox:** ${fmt(s.data?.inbox?.parsed)}/${fmt(s.data?.inbox?.candidates)} rows parsed · **Tracker:** ${fmt(s.data?.tracker?.parsed)}/${fmt(s.data?.tracker?.candidates)} rows parsed`,
         `- **Reports:** ${fmt(s.data?.reports)} · **PDFs:** ${fmt(s.data?.pdfs)} · **Follow-ups engine:** ${d.followupsAvailable === null ? "?" : d.followupsAvailable ? "ok" : "DEGRADED"}`,
-        `- **Core capabilities:** scan --json ${s.capabilities?.scanJson ? "yes" : "no"} · tracker delete ${s.capabilities?.trackerDelete ? "yes" : "no"}`,
+        `- **Core capabilities:** scan ${s.capabilities?.scan ? "yes" : "no"} · tracker updates ${s.capabilities?.trackerUpdates ? "yes" : "no"}`,
         `- **Server:** node ${s.runtime?.node || "?"} · ${s.runtime?.platform || "?"}/${s.runtime?.arch || "?"}`,
         "",
       ]
@@ -139,7 +136,7 @@ export function issueBody(d: Diag, description: string): string {
     "",
     "## Environment",
     `- **Version:** \`${d.version || "?"}\`${d.coreVersion ? ` · core \`${d.coreVersion}\`` : ""} · ${d.channel}${d.sha ? ` · \`${d.sha}\`` : ""}`,
-    `- **CLI:** ${d.cli || "—"}`,
+    `- **Runtime:** web API`,
     `- **Screen:** \`${d.route}\``,
     `- **Browser:** ${scrub(d.ua)}`,
     `- **Viewport:** ${d.viewport}`,

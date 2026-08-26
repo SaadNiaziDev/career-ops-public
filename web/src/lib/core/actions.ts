@@ -18,7 +18,10 @@ function jsonObject(text: string): Record<string, any> { const clean = cleanMode
 function reportFile(num: string): string | null { try { const file = fs.readdirSync(path.join(ROOT, "reports")).find((name) => name.endsWith(".md") && parseInt(name, 10) === parseInt(num, 10)); return file ? path.join(ROOT, "reports", file) : null; } catch { return null; } }
 function context(reportN?: string): string {
   const files = ["cv.md", "article-digest.md", "config/profile.yml", "modes/_profile.md", "modes/_custom.md"];
-  const blocks = files.map((file) => read(file)).filter(Boolean).map((body, index) => `SOURCE ${files[index]}:\n${body}`);
+  const blocks = files.flatMap((file) => {
+    const body = read(file);
+    return body ? [`SOURCE ${file}:\n${body}`] : [];
+  });
   if (reportN) { const file = reportFile(reportN); if (file) blocks.push(`EVALUATION REPORT:\n${fs.readFileSync(file, "utf8")}`); }
   return blocks.join("\n\n");
 }
@@ -47,47 +50,48 @@ function updateTrackerPdf(num: string): void {
   atomicWriteWithBackup(file, lines.join("\n"));
 }
 
-async function evaluate(input: string, requested?: string): Promise<ActionResult> {
-  const num = reserveReportNumber(); const today = new Date().toISOString().slice(0, 10); const mode = read("modes/oferta.md");
-  const prompt = `Evaluate this job using the supplied career-ops evaluation rules and candidate sources. Research the exact posting URL. Keywords may be reformulated but facts must never be fabricated. Return ONLY JSON with keys company, role, score (number 0-5), reason (one line), note (one line), and reportMarkdown (complete A-G markdown report including **URL:** ${input}, **Verification:** unconfirmed, and **Legitimacy:** tier).\n\nRULES:\n${mode}\n\n${context()}\n\nPOSTING URL: ${input}`;
-  const data = jsonObject(await completeAiPrompt(prompt, requested, { webSearch: true })); const company = String(data.company || "Unknown company"); const role = String(data.role || "Unknown role"); const score = Math.max(0, Math.min(5, Number(data.score) || 0)); const fileName = `${num}-${slug(company)}-${today}.md`; const relative = `reports/${fileName}`;
+async function evaluate(input: string): Promise<ActionResult> {
+  const num = reserveReportNumber(); const today = new Date().toISOString().slice(0, 10);
+  const prompt = `Evaluate this exact job posting against the supplied candidate sources. Research the posting URL, verify company identity, and assess role match, career direction, compensation evidence, culture, and red flags. Use a strict 0-5 score and recommend against applying below 4.0 unless there is a concrete strategic reason. Keywords may be reformulated, but facts and authorship claims must never be fabricated. Return ONLY JSON with keys company, role, score (number 0-5), reason (one line), note (one line), and reportMarkdown (a complete markdown report with evidence, risks, recommendation, **URL:** ${input}, **Verification:** unconfirmed, and **Legitimacy:** tier).\n\n${context()}\n\nPOSTING URL: ${input}`;
+  const data = jsonObject(await completeAiPrompt(prompt, { webSearch: true })); const company = String(data.company || "Unknown company"); const role = String(data.role || "Unknown role"); const score = Math.max(0, Math.min(5, Number(data.score) || 0)); const fileName = `${num}-${slug(company)}-${today}.md`; const relative = `reports/${fileName}`;
   atomicWrite(path.join(ROOT, relative), String(data.reportMarkdown || `# ${company} - ${role}\n\n**URL:** ${input}\n\n${data.reason || "Evaluation incomplete."}`));
   addTrackerRow({ num: String(parseInt(num, 10)), date: today, company, role, score: `${score.toFixed(1)}/5`, status: "Evaluated", pdf: "❌", report: `[${num}](../${relative})`, notes: String(data.note || data.reason || "Evaluated in web UI") });
   return { text: `Saved ${relative}\nVERDICT: ${score.toFixed(1)}/5 - ${String(data.reason || "evaluation complete")}`, reportN: num };
 }
 
-async function generatePdf(num: string, requested?: string): Promise<ActionResult> {
+async function generatePdf(num: string): Promise<ActionResult> {
   const report = reportFile(num); if (!report) throw new Error(`Report ${num} not found`); const cv = read("cv.md"); const prompt = `Tailor the supplied CV markdown to this evaluation. Preserve every factual claim, heading structure, and identity field. Reorder and reformulate only for relevance. Return markdown only, no code fence.\n\nCV:\n${cv}\n\nREPORT:\n${fs.readFileSync(report, "utf8")}`;
-  const tailored = cleanModelText(await completeAiPrompt(prompt, requested)); const settings = readCvSettings(); let html = (await renderCvPreviewHtml({ markdown: tailored, template: settings.template, pageFormat: settings.pageFormat, style: settings.style })).html; validateCvSectionOrder(html, tailored); html = normalizeTextForATS(html).html;
+  const tailored = cleanModelText(await completeAiPrompt(prompt)); const settings = readCvSettings(); let html = (await renderCvPreviewHtml({ markdown: tailored, template: settings.template, pageFormat: settings.pageFormat, style: settings.style })).html; validateCvSectionOrder(html, tailored); html = normalizeTextForATS(html).html;
   const output = `output/cv-${String(parseInt(num, 10)).padStart(3, "0")}-${new Date().toISOString().slice(0, 10)}.pdf`; await renderHtmlToPdf(html, path.join(ROOT, output), settings.pageFormat); updateTrackerPdf(num);
   return { text: `${output}\nVERDICT: 5/5 - tailored CV PDF saved`, reportN: num };
 }
 
-async function draft(kind: "cover" | "email", num: string, requested?: string): Promise<ActionResult> {
-  const mode = read(`modes/${kind}.md`); const prompt = `Create the requested ${kind} draft using only supplied sources. Return markdown only. Never claim unsupported facts and never send anything.\n\nRULES:\n${mode}\n\n${context(num)}`; const body = cleanModelText(await completeAiPrompt(prompt, requested)); const relative = `data/drafts/${num}-${kind}.md`; atomicWrite(path.join(ROOT, relative), body); return { text: `${relative}\nVERDICT: 5/5 - ${kind} draft saved`, reportN: num };
+async function draft(kind: "cover" | "email", num: string): Promise<ActionResult> {
+  const format = kind === "cover" ? "a concise, specific cover letter" : "a concise formal application email with a clear subject line";
+  const prompt = `Create ${format} using only supplied sources. Match the user's documented voice, connect verified evidence to the role, avoid generic praise, and never claim unsupported facts. Return markdown only. This is a draft for user review; never send it.\n\n${context(num)}`; const body = cleanModelText(await completeAiPrompt(prompt)); const relative = `data/drafts/${num}-${kind}.md`; atomicWrite(path.join(ROOT, relative), body); return { text: `${relative}\nVERDICT: 5/5 - ${kind} draft saved`, reportN: num };
 }
 
-async function titles(requested?: string): Promise<ActionResult> {
-  const prompt = `Suggest 5-10 adjacent job titles grounded in verbatim CV evidence. Return ONLY JSON: {"suggestions":[{"title":"","axis":"Lateral|Stretch|Pivot","evidence":"","gap":"","market":"","keyword":""}]}.\n\n${context()}`; const data = jsonObject(await completeAiPrompt(prompt, requested)); const relative = "data/titles-suggestions.json"; atomicWrite(path.join(ROOT, relative), JSON.stringify({ generatedAt: new Date().toISOString().slice(0, 10), suggestions: Array.isArray(data.suggestions) ? data.suggestions : [] }, null, 2) + "\n"); return { text: `${relative}\nVERDICT: 5/5 - title suggestions saved` };
+async function titles(): Promise<ActionResult> {
+  const prompt = `Suggest 5-10 adjacent job titles grounded in verbatim CV evidence. Return ONLY JSON: {"suggestions":[{"title":"","axis":"Lateral|Stretch|Pivot","evidence":"","gap":"","market":"","keyword":""}]}.\n\n${context()}`; const data = jsonObject(await completeAiPrompt(prompt)); const relative = "data/titles-suggestions.json"; atomicWrite(path.join(ROOT, relative), JSON.stringify({ generatedAt: new Date().toISOString().slice(0, 10), suggestions: Array.isArray(data.suggestions) ? data.suggestions : [] }, null, 2) + "\n"); return { text: `${relative}\nVERDICT: 5/5 - title suggestions saved` };
 }
 
-async function contacto(num: string, requested?: string): Promise<ActionResult> {
-  const prompt = `Research public recruiting contacts for this application and write concise outreach drafts. Never invent emails. Return markdown only with sources.\n\n${context(num)}`; const body = cleanModelText(await completeAiPrompt(prompt, requested, { webSearch: true })); const relative = `data/drafts/${num}-contacto.md`; atomicWrite(path.join(ROOT, relative), body); return { text: `${relative}\nVERDICT: 5/5 - contact research draft saved`, reportN: num };
+async function contacto(num: string): Promise<ActionResult> {
+  const prompt = `Research public recruiting contacts for this application and write concise outreach drafts. Never invent emails. Return markdown only with sources.\n\n${context(num)}`; const body = cleanModelText(await completeAiPrompt(prompt, { webSearch: true })); const relative = `data/drafts/${num}-contacto.md`; atomicWrite(path.join(ROOT, relative), body); return { text: `${relative}\nVERDICT: 5/5 - contact research draft saved`, reportN: num };
 }
 
-async function research(input: string, requested?: string): Promise<ActionResult> { const body = cleanModelText(await completeAiPrompt(`Research this target for honest job-search-relevant strengths. Use concise evidence and end with VERDICT: N/5 - reason.\n\nTARGET: ${input}\n\n${context()}`, requested, { webSearch: true })); return { text: body }; }
+async function research(input: string): Promise<ActionResult> { const body = cleanModelText(await completeAiPrompt(`Research this target for honest job-search-relevant strengths. Use concise evidence and end with VERDICT: N/5 - reason.\n\nTARGET: ${input}\n\n${context()}`, { webSearch: true })); return { text: body }; }
 
-async function fixPortal(input: string, requested?: string): Promise<ActionResult> {
-  const prompt = `Find the official Greenhouse, Lever, Ashby, or Workday careers URL for ${input}. Return ONLY JSON {"careersUrl":"https://..."}; return an empty string if unconfirmed.`; const data = jsonObject(await completeAiPrompt(prompt, requested, { webSearch: true })); const careersUrl = String(data.careersUrl || ""); if (!/^https:\/\//.test(careersUrl)) return { text: "VERDICT: 1/5 - no verified ATS URL found" };
+async function fixPortal(input: string): Promise<ActionResult> {
+  const prompt = `Find the official Greenhouse, Lever, Ashby, or Workday careers URL for ${input}. Return ONLY JSON {"careersUrl":"https://..."}; return an empty string if unconfirmed.`; const data = jsonObject(await completeAiPrompt(prompt, { webSearch: true })); const careersUrl = String(data.careersUrl || ""); if (!/^https:\/\//.test(careersUrl)) return { text: "VERDICT: 1/5 - no verified ATS URL found" };
   const file = path.join(ROOT, "portals.yml"); const config = (yaml.load(fs.readFileSync(file, "utf8")) as any) || {}; const companies = Array.isArray(config.tracked_companies) ? config.tracked_companies : []; const company = companies.find((item: any) => String(item?.name || "").toLowerCase() === input.toLowerCase()); if (!company) throw new Error(`${input} is not in tracked companies`); company.careers_url = careersUrl; delete company.api; atomicWriteWithBackup(file, yaml.dump(config, { lineWidth: 120, noRefs: true })); return { text: `Updated ${input} to ${careersUrl}\nVERDICT: 5/5 - portal URL repaired` };
 }
 
-export async function runAction(kind: string, input: string, requested?: string): Promise<ActionResult> {
-  if (kind === "evaluate") return evaluate(input, requested);
-  if (kind === "pdf") return generatePdf(input, requested);
-  if (kind === "cover" || kind === "email") return draft(kind, input, requested);
-  if (kind === "titles") return titles(requested);
-  if (kind === "contacto") return contacto(input, requested);
-  if (kind === "fix-portal") return fixPortal(input, requested);
-  return research(input, requested);
+export async function runAction(kind: string, input: string): Promise<ActionResult> {
+  if (kind === "evaluate") return evaluate(input);
+  if (kind === "pdf") return generatePdf(input);
+  if (kind === "cover" || kind === "email") return draft(kind, input);
+  if (kind === "titles") return titles();
+  if (kind === "contacto") return contacto(input);
+  if (kind === "fix-portal") return fixPortal(input);
+  return research(input);
 }

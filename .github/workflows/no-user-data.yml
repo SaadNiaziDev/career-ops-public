@@ -4,8 +4,7 @@ name: No user data in PRs
 # These live ONLY on the candidate's machine per DATA_CONTRACT.md and must never
 # enter the repo — they are personal job-search data. Sample/fixture data belongs
 # under examples/. Tracked scaffolding (.gitkeep keepers, dir READMEs) is exempt.
-# Paths mirror USER_PATHS in update-system.mjs. Uses the API (listFiles) so it
-# works for fork PRs too.
+# Uses the pull-request API so it also works for fork PRs.
 
 on:
   pull_request:
@@ -28,7 +27,7 @@ jobs:
               owner, repo, pull_number, per_page: 100,
             });
 
-            // User-layer paths from DATA_CONTRACT.md and update-system.mjs.
+            // User-layer paths from DATA_CONTRACT.md.
             // voice-dna.md is omitted on purpose: it is user-layer optional copy;
             // ship examples/voice-dna.example.md instead.
             const USER_PATHS = [

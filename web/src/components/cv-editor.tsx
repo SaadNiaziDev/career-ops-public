@@ -133,7 +133,7 @@ export function CvEditor() {
   );
   const readiness = useMemo(() => cvReadiness(content), [content]);
 
-  // The renderer is a deterministic section parser (cv-md-preview.mjs); its own report
+  // The renderer is a deterministic section parser; its own report
   // of what it found beats guessing from the markdown which headings it understood.
   const parseHint = useMemo(() => {
     if (!previewStats) return "";
@@ -751,7 +751,7 @@ export function CvEditor() {
                     Changes preview instantly. Save to write them to <code>config/profile.yml</code> so PDF runs use them too.
                   </p>
 
-                  {/* Template selection lives in profile.yml / the CLI — the
+                  {/* Template selection lives in profile.yml; the
                       studio rail stays a pure style surface (colour, type,
                       density, padding, page box). */}
                   <span className="mb-1 block text-xs font-medium">Page size</span>

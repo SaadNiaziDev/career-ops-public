@@ -54,8 +54,8 @@ export async function GET() {
       followupsFile: fs.existsSync(path.join(careerOpsRoot(), "data", "follow-ups.md")),
     },
     capabilities: {
-      scanJson: true,
-      trackerDelete: true,
+      scan: true,
+      trackerUpdates: true,
     },
   });
 }

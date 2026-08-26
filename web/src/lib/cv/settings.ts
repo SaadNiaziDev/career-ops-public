@@ -146,7 +146,7 @@ export function sanitizeCvStyle(input: unknown): Partial<CvStyle> {
   return out;
 }
 
-/** A template name is valid only if it is one the CLI actually resolves. */
+/** A template name is valid only if the web renderer can resolve it. */
 export function sanitizeCvTemplate(input: unknown, templates = listCvTemplates()): string | null {
   if (typeof input !== "string") return null;
   const name = input.trim();

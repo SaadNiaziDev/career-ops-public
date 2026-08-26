@@ -84,7 +84,6 @@ export function extractReportNum(hay: string): string | undefined {
   const m =
     hay.match(/reports\/(\d+)/i) ||
     hay.match(/\[(\d+)\]\((?:\.\.\/)?reports\//i) ||
-    hay.match(/batch\/tracker-additions\/(\d+)/i) ||
     hay.match(/\/pipeline\/(\d+)/);
   return m?.[1];
 }

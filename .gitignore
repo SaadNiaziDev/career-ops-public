@@ -22,6 +22,8 @@ data/parser-output/**/*.json
 !data/parser-output/.gitkeep
 !data/parser-output/**/.gitkeep
 data/cache/ats-companies/
+# Legacy local run artifacts are preserved but no longer used by the web app.
+batch/
 # Received offers/contracts, promise notes, prep reports (PII — never commit)
 data/offers/*
 !data/offers/.gitkeep
@@ -30,12 +32,6 @@ reports/*.md
 !reports/.gitkeep
 output/*
 !output/.gitkeep
-batch/logs/*
-!batch/logs/.gitkeep
-batch/batch-state.tsv
-batch/batch-input.tsv
-batch/tracker-additions/**/*.tsv
-!batch/tracker-additions/.gitkeep
 jds/*
 !jds/.gitkeep
 
@@ -72,51 +68,31 @@ portals.yml
 modes/_profile.md
 modes/_custom.md
 data/discard.log
-.update-dismissed
-.update-lock
-.manifesto-noted
-
-# Plugin layer — opt-in toggles + user-installed plugins + integrity lock (never auto-updated)
-config/plugins.yml
-plugins.local/
-plugins.lock
 
 # Secrets (never commit — use .env.example as template)
 .env
-# Universal safety net — protects ALL checkouts/branches, incl. untracked subprojects
-# (e.g. web/ before it graduates to main). Never commit local env files or TS build caches.
+# Never commit local environment files or TypeScript build caches.
 **/.env.local
 **/.env*.local
 **/*.tsbuildinfo
 
 # Generated
-.resolved-prompt-*
 node_modules/
 bun.lock
-# Report-number reservation sentinels (ephemeral, created by reserve-report-num.mjs)
-reports/*-RESERVED.md
-
-# Backup files written by normalize-statuses.mjs / dedup-tracker.mjs
+# Local write backups
 *.bak
-
-# OpenRouter runner — generated data (personal, never commit)
-data/model-blacklist.json
 
 # OS
 .DS_Store
 *.mov
 *.mp4
 
-# CLI-specific local config
+# Local development tool state
 .codex/
 .claude/settings.local.json
 .claude/memory/
 .opencode/settings.local.json
 .opencode/memory/
-career-dashboard
-career-dashboard.exe
-package-lock.json
-!web/package-lock.json
 
 # Playwright MCP server run artifacts (ephemeral, machine-local)
 .playwright-mcp/

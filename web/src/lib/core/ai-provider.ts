@@ -3,8 +3,8 @@ import { USAGE_MARK } from "@/lib/explore";
 
 type Provider = "anthropic" | "openrouter";
 
-function providerFor(requested?: string): Provider | null {
-  const preferred: Provider[] = requested === "codex" ? ["openrouter", "anthropic"] : ["anthropic", "openrouter"];
+function providerFor(): Provider | null {
+  const preferred: Provider[] = ["anthropic", "openrouter"];
   return preferred.find((provider) => readKeyValue(provider)) || null;
 }
 
@@ -12,8 +12,8 @@ function modelFor(provider: Provider): string {
   return provider === "anthropic" ? process.env.ANTHROPIC_MODEL || "claude-sonnet-4-20250514" : process.env.OPENROUTER_MODEL || "anthropic/claude-sonnet-4";
 }
 
-export async function streamAiPrompt(prompt: string, requested?: string, options: { webSearch?: boolean } = {}): Promise<ReadableStream<Uint8Array>> {
-  const provider = providerFor(requested);
+export async function streamAiPrompt(prompt: string, options: { webSearch?: boolean } = {}): Promise<ReadableStream<Uint8Array>> {
+  const provider = providerFor();
   if (!provider) throw new Error("No AI provider API key is configured");
   const key = readKeyValue(provider);
   const isAnthropic = provider === "anthropic";
@@ -65,8 +65,8 @@ export async function streamAiPrompt(prompt: string, requested?: string, options
   });
 }
 
-export async function completeAiPrompt(prompt: string, requested?: string, options: { webSearch?: boolean } = {}): Promise<string> {
-  const stream = await streamAiPrompt(prompt, requested, options);
+export async function completeAiPrompt(prompt: string, options: { webSearch?: boolean } = {}): Promise<string> {
+  const stream = await streamAiPrompt(prompt, options);
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   let output = "";

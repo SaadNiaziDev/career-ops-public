@@ -12,7 +12,7 @@ import { MaterialSymbol } from "@/components/material-symbol";
 import { canonStatus, scoreNum } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
-/** Outcomes needed before patterns-signals.mjs will bias scan ranking. */
+/** Outcomes needed before the ranking service can learn useful signals. */
 const LEARNING_THRESHOLD = 5;
 
 const STAGES: { key: string; label: string }[] = [
@@ -186,7 +186,7 @@ export function AnalyticsView({
                 <li key={line}>{line}</li>
               ))}
             </ul>
-            <p className="mt-3 text-xs text-[var(--md-sys-color-outline)]">Regenerate: node patterns-signals.mjs</p>
+            <p className="mt-3 text-xs text-[var(--md-sys-color-outline)]">Ranking signals update from tracked outcomes.</p>
           </Md3Card>
         ) : (
           <Md3Card title="System learning">
@@ -210,7 +210,7 @@ export function AnalyticsView({
             </div>
             <p className="mt-3 text-xs text-[var(--md-sys-color-outline)]">
               {learned >= LEARNING_THRESHOLD
-                ? "Regenerate: node patterns-signals.mjs"
+                ? "Ranking signals will refresh from the latest outcomes."
                 : "An outcome is a response, interview, offer or rejection — evaluations alone do not count."}
             </p>
           </Md3Card>

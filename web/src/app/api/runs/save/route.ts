@@ -17,7 +17,7 @@ type Body = {
   output?: string;
 };
 
-// Persist a finished worker's log as markdown under a web-managed dir so the CLI
+// Persist a finished action log as markdown under a web-managed directory so the app
 // assistant can read past runs ("what did we find on that Anthropic role?").
 export async function POST(req: Request) {
   let b: Body;

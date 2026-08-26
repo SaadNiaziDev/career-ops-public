@@ -2,7 +2,7 @@
 // The filesystem half lives in lib/core/weights.ts.
 //
 // On disk (portals.yml → `ranking.weights`) they are 0–1 fractions summing to
-// ~1.0, the format scan.mjs documents. In the UI they are whole percents
+// ~1.0 in persisted configuration. In the UI they are whole percents
 // summing to exactly 100, because a slider that reads 0.35 is a worse control
 // than one that reads 35.
 

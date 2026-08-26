@@ -3,12 +3,11 @@ import path from "node:path";
 import { careerOpsRoot } from "@/lib/career-ops";
 import { atomicWriteWithBackup } from "@/lib/core/safe-write";
 
-// Provider keys live in the repo's .env, the same file the CLIs read. Blueprint
-// S13 · redline 3: keys are WRITE-ONLY from the UI — a stored value is never
+// Provider keys live in the repo's .env. Keys are write-only from the UI: a stored value is never
 // returned to the browser, only the fact that one exists and whether it still
 // reaches its provider.
 
-export type KeyId = "anthropic" | "gemini" | "openrouter";
+export type KeyId = "anthropic" | "openrouter";
 
 export type KeySpec = {
   id: KeyId;
@@ -25,13 +24,6 @@ export const KEY_SPECS: KeySpec[] = [
     label: "Anthropic",
     used: "Evaluations, drafting, apply planning, and AI hunts",
     docs: "https://console.anthropic.com/settings/keys",
-  },
-  {
-    id: "gemini",
-    env: "GEMINI_API_KEY",
-    label: "Gemini",
-    used: "Reserved for Gemini provider support",
-    docs: "https://aistudio.google.com/apikey",
   },
   {
     id: "openrouter",
@@ -144,10 +136,6 @@ export async function probeKey(id: KeyId): Promise<{ state: "valid" | "invalid" 
     anthropic: {
       url: "https://api.anthropic.com/v1/models?limit=1",
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
-    },
-    gemini: {
-      url: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
-      headers: { "x-goog-api-key": key },
     },
     openrouter: {
       url: "https://openrouter.ai/api/v1/key",

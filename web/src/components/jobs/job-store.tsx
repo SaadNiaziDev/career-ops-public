@@ -60,7 +60,6 @@ function latchReportNum(hay: string): string | undefined {
   const m =
     hay.match(/reports\/(\d+)/i) ||
     hay.match(/\[(\d+)\]\((?:\.\.\/)?reports\//i) ||
-    hay.match(/batch\/tracker-additions\/(\d+)/i) ||
     hay.match(/\/pipeline\/(\d+)/);
   return m?.[1];
 }
@@ -141,7 +140,7 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
             endedAt: Date.now(),
             steps: lastLabel ? [...j.steps, { kind: "status", label: lastLabel, ts: Date.now() }] : j.steps,
           }));
-          // persist a readable log file so the CLI/assistant can read past runs
+          // Persist a readable run log for diagnostics and history.
           if (status === "done") {
             fetch("/api/runs/save", {
               method: "POST",

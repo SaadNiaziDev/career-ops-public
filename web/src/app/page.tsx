@@ -14,7 +14,7 @@ export default function Home() {
 
   const { inbox, applications } = pipelineSummary();
   // Established / in-between: the dual-loop retention dashboard. Show the setup
-  // banner whenever ANY prereq is missing (mirrors the core doctor.mjs), so a
+  // banner whenever any prerequisite is missing, so a
   // portals-missing user is nudged rather than told "all caught up".
   return (
     <>

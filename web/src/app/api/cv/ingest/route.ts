@@ -1,37 +1,16 @@
-import fs from "node:fs";
-import path from "node:path";
-import { careerOpsRoot } from "@/lib/career-ops";
 import { extractPdfText } from "@/lib/cv/pdf-text";
 import { localCvStream } from "@/lib/cv/quality";
 import { streamAiPrompt } from "@/lib/core/ai-provider";
 
 // Parse a CV (pasted text or an uploaded PDF) into clean cv.md markdown.
-// PDFs are extracted locally first so any CLI (or no CLI) can continue — the
-// real CV NEVER leaves the machine. This route is a PROPOSER: it produces
+// PDFs are extracted locally first. This route is a proposer: it produces
 // candidate markdown only; the actual write to cv.md happens via POST /api/cv
 // after the user confirms (propose-then-confirm).
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-// Prefer the CANONICAL core mode (single source of truth — CLI + web parse CVs
-// identically); fall back to the inline prompt until modes/cv-ingest.md lands
-// (exactly how the explore route handles a missing discover.md).
-function readCanonicalMode(): string | null {
-  try {
-    return fs.readFileSync(path.join(careerOpsRoot(), "modes", "cv-ingest.md"), "utf8");
-  } catch {
-    return null;
-  }
-}
-
 function ingestPrompt(source: string): string {
-  const mode = readCanonicalMode();
-  if (mode) {
-    return `${mode}\n\n--- HEADLESS OUTPUT CONTRACT (the career-ops WEB is parsing your stream) ---\nFollow the mode above exactly. You are a PROPOSER running headless: emit ONLY the markdown between <<cv:start>> and <<cv:end>> (own lines, never in a code fence), then one <<cv:seed>>{...} line; or <<cv:error>>{"reason":"unreadable"} if you can't read it. Narrate one short line before <<cv:start>>.\n\n${source}`;
-  }
-  // Fallback mirrors the canonical examples/cv-example.md format (the SSOT the
-  // project ships) so a web-parsed CV is the same shape as a hand-written one.
   return `You convert a person's CV into clean cv.md markdown that EXACTLY mirrors career-ops's reference format.
 
 FORMAT (match exactly; omit a section if the source lacks it; INVENT NOTHING):

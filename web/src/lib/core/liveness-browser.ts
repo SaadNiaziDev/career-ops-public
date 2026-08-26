@@ -1,4 +1,4 @@
-import type { Browser, Page } from "playwright-core";
+import type { Browser, Page } from "playwright";
 import { classifyLiveness, rejectPrivateOrInvalid, type LivenessClassification } from "./liveness-classifier";
 
 const NAVIGATE_TIMEOUT_MS = 15_000;

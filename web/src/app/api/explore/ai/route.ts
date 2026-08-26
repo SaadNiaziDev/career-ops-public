@@ -1,22 +1,17 @@
-import fs from "node:fs";
-import path from "node:path";
-import { careerOpsRoot, readMemory } from "@/lib/career-ops";
+import { readMemory } from "@/lib/career-ops";
 import { assembleDedupContext } from "@/lib/core/discover";
 import { streamAiPrompt } from "@/lib/core/ai-provider";
 
-// AI search orchestrates modes/discover.md by running the USER'S configured CLI
-// headless (CLI-agnostic, like the assistant). Web hunting is slow → generous
-// budget. The agent is a PROPOSER: Write/Edit/Bash are disabled so it structurally
-// cannot persist; the only writes happen when the user later ADDs a candidate.
+// AI search is a proposer. It streams candidates without persisting them; the
+// only write happens after the user explicitly adds a candidate.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 600;
 
-const OUTPUT_CONTRACT = `
+const DISCOVERY_PROMPT = `Find current job postings matching the user's intent and documented profile. Search official company career sites and direct ATS pages first. Do not score candidates or invent missing details.
 
 --- OUTPUT CONTRACT (the career-ops WEB is parsing your stream) ---
-Follow modes/discover.md exactly. You are running headless for the web:
-- You are a PROPOSER — never write a file (Write/Edit/Bash are disabled).
+- You are a PROPOSER; only return search results.
 - Emit each candidate as ONE line, never inside a code fence:
   <<offer:{"url":"…","title":"…","company":"…","location":"…","source":"ai-search","why":"…","postedHint":"…","ats":"…","verification":"unconfirmed"}>>
   Valid JSON, one per line, the moment you're confident — stream them as you go.
@@ -36,26 +31,14 @@ export async function POST(req: Request) {
   const query = (body.query || "").trim();
   if (!query) return Response.json({ error: "query required" }, { status: 400 });
 
-  // Read the CANONICAL mode at request time — single source of truth, never a
-  // homegrown prompt. Missing (older core) → graceful 400 so the Scan tab stays usable.
-  let mode: string;
-  try {
-    mode = fs.readFileSync(path.join(careerOpsRoot(), "modes", "discover.md"), "utf8");
-  } catch {
-    return Response.json(
-      { code: "MODE_MISSING", error: "AI search mode file missing (modes/discover.md). Pull the latest career-ops or re-run update-system." },
-      { status: 400 },
-    );
-  }
-
   const { lines } = assembleDedupContext();
   const memory = readMemory();
   const memoryLine = memory.trim() ? `\n\nWHAT YOU KNOW ABOUT THE USER (persistent memory):\n${memory.trim()}` : "";
   const knownBlock = lines.length ? `\n\n--- ALREADY KNOWN (dedup — do NOT propose these) ---\n${lines.join("\n")}` : "";
-  const prompt = `${mode}${OUTPUT_CONTRACT}${memoryLine}${knownBlock}\n\n--- USER INTENT ---\n${query}\n`;
+  const prompt = `${DISCOVERY_PROMPT}${memoryLine}${knownBlock}\n\n--- USER INTENT ---\n${query}\n`;
 
   let stream: ReadableStream<Uint8Array>;
-  try { stream = await streamAiPrompt(prompt, undefined, { webSearch: true }); } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "AI provider unavailable" }, { status: 503 }); }
+  try { stream = await streamAiPrompt(prompt, { webSearch: true }); } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "AI provider unavailable" }, { status: 503 }); }
 
   return new Response(stream, {
     headers: {

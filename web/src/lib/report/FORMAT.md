@@ -19,7 +19,7 @@ the core↔web data contract.
 1. `## What happened` — the user's free text (PII-scrubbed).
 2. `## Environment`
    - `- **Version:** \`<web version>\` · core \`<core version>\` · <channel> · \`<sha>\``
-   - `- **CLI:** <cli id or —>`
+   - `- **Runtime:** web API`
    - `- **Screen:** \`<pathname+query, scrubbed>\``
    - `- **Browser:** <user agent>`
    - `- **Viewport:** <w×h>`

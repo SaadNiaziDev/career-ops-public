@@ -1,4 +1,4 @@
-import type { Page, Frame } from "playwright-core";
+import type { Page, Frame } from "playwright";
 import { completeAiPrompt } from "@/lib/core/ai-provider";
 import { dropNewTabs } from "./diagnose";
 import type { DriveStep } from "./issue";
@@ -8,8 +8,7 @@ export type { DriveStep };
 // ─────────────────────────────────────────────────────────────────────────────
 // AGENTIC DRIVE LOOP — the provider interprets a Playwright snapshot:
 // observe (ref-tagged snapshot) → the LLM picks ONE action → WE execute it on OUR
-// headed session → observe again → adapt. We orchestrate the loop (CLI-agnostic in
-// principle; Claude-first via --resume) and execute every action ourselves, so:
+// headed session, observe again, then adapt. The web service executes every action, so:
 //   • NEVER-SUBMIT is by CONSTRUCTION — the action vocabulary has no "submit", and
 //     we refuse to click any submit/apply-final control. The human submits.
 //   • everything stays in OUR session (screenshots, handoff, the streamed UI).
@@ -52,8 +51,7 @@ async function snapshot(frame: Frame): Promise<{ text: string; n: number }> {
   });
 }
 
-/** One planner turn. Claude uses resume for cheap loop context; other CLIs get
- *  the full current snapshot each turn and return a single JSON action. */
+/** The provider receives compact context plus the current snapshot each turn. */
 async function plannerTurn(prompt: string): Promise<string> {
   return completeAiPrompt(prompt);
 }
