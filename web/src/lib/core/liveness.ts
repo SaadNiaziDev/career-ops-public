@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 import { careerOpsRoot, rootScript } from "@/lib/career-ops";
+import { checkLivenessViaApi } from "@/lib/core/liveness-api";
 
 /**
  * Post-filter for AI search candidates: reuse the core's zero-token ATS API
@@ -19,23 +20,10 @@ export function checkOffersLiveness(urls: string[]): Promise<OfferLiveness[]> {
   const clean = [...new Set(urls.map((u) => String(u || "").trim()).filter((u) => /^https?:\/\//i.test(u)))];
   if (clean.length === 0) return Promise.resolve([]);
 
-  if (!fs.existsSync(rootScript("liveness-api"))) {
-    return Promise.resolve(
-      clean.map((url) => ({
-        url,
-        result: "uncertain" as const,
-        reason: "liveness-api.mjs not available in this checkout",
-        via: "none" as const,
-      })),
-    );
-  }
-
-  const apiUrl = pathToFileURL(rootScript("liveness-api")).href;
   const browserUrl = pathToFileURL(rootScript("liveness-browser")).href;
   const hasBrowser = fs.existsSync(rootScript("liveness-browser"));
 
   return (async () => {
-    const { checkLivenessViaApi } = await import(apiUrl);
     const browserModule = hasBrowser ? await import(browserUrl) : null;
     let browser: any = null;
     let page: any = null;
