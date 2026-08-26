@@ -441,6 +441,7 @@ async function filterLive(offers) {
 
 export async function runReverseScan(rawOpts, io = {}) {
   const opts = { ...rawOpts };
+  const portalsPath = opts.portalsPath || PORTALS_PATH;
   const cutoff = Date.now() - opts.sinceDays * 86_400_000;
   // In --json mode, stdout is reserved for the single machine-readable result,
   // so every human-facing line goes to stderr instead.
@@ -448,10 +449,10 @@ export async function runReverseScan(rawOpts, io = {}) {
   const error = io.error || ((...a) => console.error(...a));
   const progress = io.progress || ((s) => { if (!opts.json) process.stdout.write(s); });
 
-  if (!existsSync(PORTALS_PATH)) {
+  if (!existsSync(portalsPath)) {
     throw new Error('portals.yml not found. Run onboarding first - the reverse scan reuses its title_filter/location_filter.');
   }
-  const config = yaml.load(readFileSync(PORTALS_PATH, 'utf-8'));
+  const config = yaml.load(readFileSync(portalsPath, 'utf-8'));
   const titleFilter = buildTitleFilter(config?.title_filter);
   const locationFilter = buildLocationFilter(config?.location_filter);
   if (!config?.title_filter?.positive?.length) {
