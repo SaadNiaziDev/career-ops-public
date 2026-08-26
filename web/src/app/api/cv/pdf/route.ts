@@ -2,11 +2,10 @@ import { NextResponse } from "next/server";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
-import { careerOpsRoot } from "@/lib/career-ops";
 import { readCvSource, resolveCvSource, DEFAULT_CV_SOURCE } from "@/lib/cv/sources";
 import { renderCvPreviewHtml } from "@/lib/cv/preview";
 import { readCvSettings, sanitizeCvPageFormat, sanitizeCvStyle, sanitizeCvTemplate } from "@/lib/cv/settings";
+import { normalizeTextForATS, renderHtmlToPdf, validateCvSectionOrder } from "@/lib/cv/pdf-renderer";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,17 +59,10 @@ export async function POST(req: Request) {
   const htmlPath = path.join(os.tmpdir(), `co-cv-${stamp}.html`);
   const pdfPath = path.join(os.tmpdir(), `co-cv-${stamp}.pdf`);
   try {
-    fs.writeFileSync(htmlPath, html, "utf8");
-    const pdfModuleUrl = pathToFileURL(path.join(careerOpsRoot(), "generate-pdf.mjs")).href;
-    const { normalizeTextForATS, renderHtmlToPdf, validateCvSectionOrder } = await import(pdfModuleUrl);
     validateCvSectionOrder(html, md);
     html = normalizeTextForATS(html).html;
-    await renderHtmlToPdf(html, pdfPath, {
-      format: pageFormat,
-      baseDir: path.dirname(htmlPath),
-      inputPath: htmlPath,
-      skipManifest: true,
-    });
+    fs.writeFileSync(htmlPath, html, "utf8");
+    await renderHtmlToPdf(html, pdfPath, pageFormat);
     if (!fs.existsSync(pdfPath)) return NextResponse.json({ error: "PDF generation failed" }, { status: 500 });
     const buf = fs.readFileSync(pdfPath);
     return new Response(new Uint8Array(buf), {
