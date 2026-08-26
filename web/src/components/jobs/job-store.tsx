@@ -40,7 +40,6 @@ export function useJobs() {
   return c;
 }
 
-const CONFIG_KEY = "career-ops:config";
 const JOBS_KEY = "career-ops:jobs";
 
 function parseVerdict(text: string): JobResult {
@@ -102,13 +101,6 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
 
   const startJob = useCallback(
     (opts: StartOpts): string | null => {
-      let cliId: string | null = null;
-      try {
-        const raw = localStorage.getItem(CONFIG_KEY);
-        cliId = raw ? JSON.parse(raw).cliId || null : null;
-      } catch {
-        cliId = null;
-      }
       const id = `job-${Date.now()}-${seq.current++}`;
       const job: Job = {
         id,
@@ -124,11 +116,6 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
         startedAt: Date.now(),
       };
       setJobs((js) => [job, ...js]);
-
-      if (!cliId) {
-        patch(id, (j) => ({ ...j, status: "error", endedAt: Date.now(), steps: [...j.steps, { kind: "status", label: "No AI engine configured — open Config", ts: Date.now() }] }));
-        return id;
-      }
 
       (async () => {
         let text = "";
@@ -173,7 +160,7 @@ export function JobsProvider({ children }: { children: React.ReactNode }) {
           const res = await fetch("/api/run", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ kind: opts.kind, input: opts.input, cliId }),
+            body: JSON.stringify({ kind: opts.kind, input: opts.input }),
           });
           if (!res.ok || !res.body) {
             const e = await res.json().catch(() => ({}));
