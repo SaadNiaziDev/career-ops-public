@@ -123,10 +123,7 @@ export type ScanEvent =
   | { kind: "error"; message: string }
   | { kind: "done"; count: number; offers: DiscoveredOffer[]; cost?: { tokens: number; usd: number } };
 
-// cleanChips is defined in clean-chips.mjs (plain JS) so it can be shared
-// with the test suite without a TypeScript runner. Import for internal use
-// and re-export for external consumers (filter-builder.tsx, etc.).
-import { cleanChips } from "./clean-chips.mjs";
+import { cleanChips } from "./clean-chips";
 export { cleanChips };
 
 function clampNum(v: unknown, lo: number, hi: number, fallback: number): number {
