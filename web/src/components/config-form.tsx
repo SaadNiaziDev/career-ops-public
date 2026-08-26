@@ -3,14 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { PageShell } from "@/components/dossier/page-shell";
 import { MaterialSymbol } from "@/components/material-symbol";
-import { ConfigCliTile, type ConfigCli } from "@/components/config/config-cli-tile";
 import { KeysPanel } from "@/components/config/keys-panel";
 import { ProfilePanel } from "@/components/config/profile-panel";
 import { WeightsEditor } from "@/components/config/weights-editor";
 import { Md3Segmented } from "@/components/ui/md3-segmented";
 import { Md3Switch } from "@/components/ui/md3-switch";
 import { useTheme } from "@/components/providers/theme-provider";
-import { cliDisplayName, readCliConfig, writeCliConfig, CONFIG_KEY } from "@/lib/cli-config";
+import { readCliConfig, writeCliConfig, CONFIG_KEY } from "@/lib/cli-config";
 import { cn } from "@/lib/cn";
 import { ProductTourControls } from "@/components/product-tour/product-tour-host";
 
@@ -31,13 +30,14 @@ const SECTIONS = [
 type SectionId = (typeof SECTIONS)[number]["id"];
 
 type LocalSettings = { logos: boolean; runTimeout: number; maxWorkers: number; cliId: string };
+type DetectedEngine = { id: string; name: string; installed: boolean; path: string | null };
 
 export function ConfigForm() {
   const { theme, contrast, reduceMotion, setTheme, setContrast, setReduceMotion } = useTheme();
   const [activeSection, setActiveSection] = useState<SectionId>("appearance");
   const [local, setLocal] = useState<LocalSettings>({ logos: true, runTimeout: 230, maxWorkers: 3, cliId: "" });
   const [savedLocal, setSavedLocal] = useState<LocalSettings>(local);
-  const [clis, setClis] = useState<ConfigCli[] | null>(null);
+  const [engines, setEngines] = useState<DetectedEngine[] | null>(null);
   const [stats, setStats] = useState({ jobs: 0, reports: 0, contacts: 0 });
 
   useEffect(() => {
@@ -56,8 +56,8 @@ export function ConfigForm() {
     fetch("/api/clis")
       .then((r) => r.json())
       .then((d) => {
-        const list: ConfigCli[] = d.clis ?? [];
-        setClis(list);
+        const list: DetectedEngine[] = d.clis ?? [];
+        setEngines(list);
         const savedCli = readCliConfig().cliId;
         const savedOk = savedCli && list.some((c) => c.id === savedCli && c.installed);
         if (savedOk) return;
@@ -67,7 +67,7 @@ export function ConfigForm() {
         setSavedLocal((p) => ({ ...p, cliId: first }));
         writeCliConfig({ cliId: first, mode: "cli" });
       })
-      .catch(() => setClis([]));
+      .catch(() => setEngines([]));
   }, []);
 
   useEffect(() => {
@@ -93,11 +93,6 @@ export function ConfigForm() {
     setSavedLocal(local);
   }
 
-  function selectCli(id: string) {
-    setLocal((p) => ({ ...p, cliId: id }));
-    writeCliConfig({ cliId: id, mode: "cli" });
-  }
-
   function goto(id: SectionId) {
     setActiveSection(id);
   }
@@ -111,9 +106,8 @@ export function ConfigForm() {
     return () => window.removeEventListener("co-config-goto", onTour);
   }, []);
 
-  const activeCli = clis?.find((c) => c.id === local.cliId);
-  const cliReady = !!activeCli?.installed;
-  const cliName = cliDisplayName(local.cliId);
+  const activeEngine = engines?.find((c) => c.installed);
+  const engineReady = !!activeEngine;
 
   return (
     <PageShell width="wide" className="config-page">
@@ -148,11 +142,11 @@ export function ConfigForm() {
             <span
               className={cn(
                 "config-status-chip",
-                cliReady ? "config-status-chip--ready" : "config-status-chip--pending",
+                engineReady ? "config-status-chip--ready" : "config-status-chip--pending",
               )}
             >
-              <MaterialSymbol name={cliReady ? "bolt" : "schedule"} size={16} filled={cliReady} />
-              {cliReady ? `${cliName} ready` : "Finish setup below"}
+              <MaterialSymbol name={engineReady ? "bolt" : "schedule"} size={16} filled={engineReady} />
+              {engineReady ? "Background worker ready" : "Background worker unavailable"}
             </span>
           </div>
 
@@ -244,15 +238,15 @@ export function ConfigForm() {
 
           <ConfigGroup
             id="engines"
-            title="Engines & keys"
+            title="Background worker & keys"
             file={`${CONFIG_KEY} · .env`}
             active={activeSection === "engines"}
           >
             <ConfigRow
-              title="Default AI engine"
+              title="Background worker"
               description={
                 <>
-                  Long-running scoring, drafting, research, and apply planning run through this local worker. Detected on <code className="font-mono text-xs">$PATH</code> at startup.
+                  Scoring, drafting, research, and apply planning run through a local worker selected automatically from <code className="font-mono text-xs">$PATH</code>.
                 </>
               }
             >
@@ -263,11 +257,15 @@ export function ConfigForm() {
             </ConfigRow>
 
             <div className="mt-4 flex flex-col gap-2" data-co-tour="config-cli">
-              {clis === null ? (
-                <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">Scanning PATH…</p>
+              {engines === null ? (
+                <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">Checking local worker availability…</p>
               ) : (
-                clis.map((c) => (
-                  <ConfigCliTile key={c.id} cli={c} selected={c.id === local.cliId} onSelect={() => selectCli(c.id)} />
+                engines.map((engine) => (
+                  <div key={engine.id} className="flex items-center gap-3 rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-surface-container-high)] px-4 py-3">
+                    <MaterialSymbol name={engine.installed ? "check_circle" : "schedule"} size={20} filled={engine.installed} className={engine.installed ? "text-[var(--md-sys-color-primary)]" : "text-[var(--md-sys-color-outline)]"} />
+                    <span className="min-w-0 flex-1 text-sm font-medium">{engine.name}</span>
+                    <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]">{engine.installed ? "Available" : "Unavailable"}</span>
+                  </div>
                 ))
               )}
             </div>
@@ -358,14 +356,14 @@ export function ConfigForm() {
             </div>
           </ConfigGroup>
 
-          {cliReady && activeCli && (
+          {engineReady && activeEngine && (
             <div className="mt-6 flex items-center gap-4 rounded-[var(--md-sys-shape-corner-extra-large)] bg-[var(--md-sys-color-surface-container-high)] px-5 py-4">
-              <MaterialSymbol name="terminal" size={24} className="text-[var(--md-sys-color-primary)]" />
+              <MaterialSymbol name="memory" size={24} className="text-[var(--md-sys-color-primary)]" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">
-                  {cliName} detected at <code className="font-mono text-xs">{activeCli.path || "/usr/local/bin/" + local.cliId}</code>
+                  {activeEngine.name} detected at <code className="font-mono text-xs">{activeEngine.path || "local PATH"}</code>
                 </p>
-                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">Set as the default background engine. Change it any time here.</p>
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">Selected automatically for background work.</p>
               </div>
             </div>
           )}
