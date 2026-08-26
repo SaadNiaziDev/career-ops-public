@@ -6,7 +6,7 @@ UI-only local job search automation. Primary surface: `npm run web:dev` → http
 
 - [Node.js](https://nodejs.org) 18+
 - `git`
-- Optional Anthropic or OpenRouter API key for scoring, drafting, and research
+- Optional Claude, Codex, or Cursor CLI (auto-detected) or API key for scoring, drafting, and research
 - Playwright Chromium for PDF generation and browser-heavy workflows
 
 ## Quick Start
@@ -19,7 +19,7 @@ npx --prefix web playwright install chromium
 npm run dev
 ```
 
-Open http://localhost:3000. On first run, the setup wizard walks you through adding an optional API key and importing your CV (PDF, `.md`, or paste).
+Open http://localhost:3000. On first run, the setup wizard walks you through connecting an AI provider (optional) and importing your CV (PDF, `.md`, or paste).
 
 Or set it up by hand:
 

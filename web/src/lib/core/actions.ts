@@ -3,21 +3,26 @@ import path from "node:path";
 import yaml from "js-yaml";
 import { careerOpsRoot } from "@/lib/career-ops";
 import { completeAiPrompt } from "@/lib/core/ai-provider";
+import { fetchJobPosting, postingIsReadable, type FetchedPosting } from "@/lib/core/fetch-posting";
 import { atomicWrite, atomicWriteWithBackup } from "@/lib/core/safe-write";
 import { renderCvPreviewHtml } from "@/lib/cv/preview";
 import { normalizeTextForATS, renderHtmlToPdf, validateCvSectionOrder } from "@/lib/cv/pdf-renderer";
 import { readCvSettings } from "@/lib/cv/settings";
+import { parseMachineSummary } from "@/lib/format";
 
 type ActionResult = { text: string; reportN?: string };
+type JsonRecord = Record<string, unknown>;
+type EvaluationPayload = { company: string; role: string; score: number; reason: string; note: string; reportMarkdown: string };
 const ROOT = careerOpsRoot();
 
 function read(relative: string): string { try { return fs.readFileSync(path.join(ROOT, relative), "utf8"); } catch { return ""; } }
 function slug(value: string): string { return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "unknown"; }
 function cleanModelText(text: string): string { return text.replace(/\n?\u27e6co-usage\u27e7\{[^\n]+\}\n?/g, "").trim(); }
-function jsonObject(text: string): Record<string, any> { const clean = cleanModelText(text).replace(/```(?:json)?/gi, ""); const start = clean.indexOf("{"); const end = clean.lastIndexOf("}"); if (start < 0 || end <= start) throw new Error("AI response was not valid JSON"); return JSON.parse(clean.slice(start, end + 1)); }
+function jsonObject(text: string): JsonRecord { const clean = cleanModelText(text).replace(/```(?:json)?/gi, ""); const start = clean.indexOf("{"); const end = clean.lastIndexOf("}"); if (start < 0 || end <= start) throw new Error("AI response was not valid JSON"); return JSON.parse(clean.slice(start, end + 1)) as JsonRecord; }
+function asString(value: unknown, fallback = ""): string { return typeof value === "string" ? value.trim() : fallback; }
 function reportFile(num: string): string | null { try { const file = fs.readdirSync(path.join(ROOT, "reports")).find((name) => name.endsWith(".md") && parseInt(name, 10) === parseInt(num, 10)); return file ? path.join(ROOT, "reports", file) : null; } catch { return null; } }
 function context(reportN?: string): string {
-  const files = ["cv.md", "article-digest.md", "config/profile.yml", "modes/_profile.md", "modes/_custom.md"];
+  const files = ["cv.md", "article-digest.md", "config/profile.yml", "modes/_shared.md", "modes/oferta.md", "modes/_profile.md", "modes/_custom.md"];
   const blocks = files.flatMap((file) => {
     const body = read(file);
     return body ? [`SOURCE ${file}:\n${body}`] : [];
@@ -51,12 +56,56 @@ function updateTrackerPdf(num: string): void {
 }
 
 async function evaluate(input: string): Promise<ActionResult> {
-  const num = reserveReportNumber(); const today = new Date().toISOString().slice(0, 10);
-  const prompt = `Evaluate this exact job posting against the supplied candidate sources. Research the posting URL, verify company identity, and assess role match, career direction, compensation evidence, culture, and red flags. Use a strict 0-5 score and recommend against applying below 4.0 unless there is a concrete strategic reason. Keywords may be reformulated, but facts and authorship claims must never be fabricated. Return ONLY JSON with keys company, role, score (number 0-5), reason (one line), note (one line), and reportMarkdown (a complete markdown report with evidence, risks, recommendation, **URL:** ${input}, **Verification:** unconfirmed, and **Legitimacy:** tier).\n\n${context()}\n\nPOSTING URL: ${input}`;
-  const data = jsonObject(await completeAiPrompt(prompt, { webSearch: true })); const company = String(data.company || "Unknown company"); const role = String(data.role || "Unknown role"); const score = Math.max(0, Math.min(5, Number(data.score) || 0)); const fileName = `${num}-${slug(company)}-${today}.md`; const relative = `reports/${fileName}`;
-  atomicWrite(path.join(ROOT, relative), String(data.reportMarkdown || `# ${company} - ${role}\n\n**URL:** ${input}\n\n${data.reason || "Evaluation incomplete."}`));
-  addTrackerRow({ num: String(parseInt(num, 10)), date: today, company, role, score: `${score.toFixed(1)}/5`, status: "Evaluated", pdf: "❌", report: `[${num}](../${relative})`, notes: String(data.note || data.reason || "Evaluated in web UI") });
-  return { text: `Saved ${relative}\nVERDICT: ${score.toFixed(1)}/5 - ${String(data.reason || "evaluation complete")}`, reportN: num };
+  const posting = await fetchJobPosting(input);
+  if (posting.liveness === "expired") throw new Error(`This posting looks closed (${posting.reason}). Evaluation stopped.`);
+  if (!postingIsReadable(posting)) {
+    throw new Error(`Could not read the job posting (${posting.via}: ${posting.reason || "too little text"}). Evaluation was not saved — retry after the page loads, or paste the JD.`);
+  }
+  const num = reserveReportNumber();
+  const today = new Date().toISOString().slice(0, 10);
+  const prompt = `You are running the official career-ops evaluation inside the local web app. Follow SOURCE modes/oferta.md exactly (blocks A–G, Risk Summary, and Machine Summary) using SOURCE modes/_shared.md for archetypes and scoring. The posting body is already retrieved below — do not claim research failed, do not invent a JD, and do not wait for user confirmation. Do not write files. Use web search only for Block D compensation and Block G company/legitimacy evidence. Recommend against applying below 4.0 unless there is a concrete strategic reason. Keywords may be reformulated; facts and authorship claims must never be fabricated.
+
+Return ONLY JSON with keys company, role, score (number 0-5), reason (one line), note (one line), and reportMarkdown. reportMarkdown must be the full markdown report in the oferta format, including header fields Date/URL/Archetype/Score/Legitimacy/Verification, a ## Machine Summary YAML fence with keys company, role, score, legitimacy_tier, archetype, final_decision, hard_stops, soft_gaps, top_strengths, risk_level, confidence, next_action, discard_reasons, via, company_confidential, advertised_comp, risk_summary, scores: {match, north_star, comp, culture, red_flags, global}, then sections ## A) through ## G), ## Risk Summary, and ## Keywords extracted. Set **URL:** ${posting.url} and **Verification:** unconfirmed.
+
+${context()}
+
+POSTING URL: ${posting.url}
+FETCH METHOD: ${posting.via}
+LIVENESS: ${posting.liveness} (${posting.reason})
+POSTING TITLE: ${posting.title || "(not extracted)"}
+POSTING COMPANY: ${posting.company || "(not extracted)"}
+
+POSTING TEXT:
+${posting.text}`;
+  const data = evaluationPayload(await completeAiPrompt(prompt, { webSearch: true }), posting);
+  const company = data.company;
+  const role = data.role;
+  const score = data.score;
+  const fileName = `${num}-${slug(company)}-${today}.md`;
+  const relative = `reports/${fileName}`;
+  atomicWrite(path.join(ROOT, relative), data.reportMarkdown);
+  addTrackerRow({ num: String(parseInt(num, 10)), date: today, company, role, score: `${score.toFixed(1)}/5`, status: "Evaluated", pdf: "❌", report: `[${num}](../${relative})`, notes: data.note || data.reason });
+  return { text: `Saved ${relative}\nVERDICT: ${score.toFixed(1)}/5 - ${data.reason}`, reportN: num };
+}
+
+function evaluationPayload(raw: string, posting: FetchedPosting): EvaluationPayload {
+  let data: JsonRecord = {};
+  try { data = jsonObject(raw); } catch { data = {}; }
+  const markdown = asString(data.reportMarkdown) || (parseMachineSummary(cleanModelText(raw)) ? cleanModelText(raw) : "");
+  if (!markdown) throw new Error("AI response was not a valid evaluation report");
+  const summary = parseMachineSummary(markdown);
+  const company = asString(data.company) || summary?.company || posting.company || "Unknown company";
+  const role = asString(data.role) || summary?.role || posting.title || "Unknown role";
+  const parsedScore = Number(data.score ?? summary?.score);
+  const score = Math.max(0, Math.min(5, Number.isFinite(parsedScore) ? parsedScore : 0));
+  return {
+    company,
+    role,
+    score,
+    reason: asString(data.reason) || summary?.final_decision || "evaluation complete",
+    note: asString(data.note) || summary?.next_action || "",
+    reportMarkdown: markdown,
+  };
 }
 
 async function generatePdf(num: string): Promise<ActionResult> {
@@ -83,7 +132,7 @@ async function research(input: string): Promise<ActionResult> { const body = cle
 
 async function fixPortal(input: string): Promise<ActionResult> {
   const prompt = `Find the official Greenhouse, Lever, Ashby, or Workday careers URL for ${input}. Return ONLY JSON {"careersUrl":"https://..."}; return an empty string if unconfirmed.`; const data = jsonObject(await completeAiPrompt(prompt, { webSearch: true })); const careersUrl = String(data.careersUrl || ""); if (!/^https:\/\//.test(careersUrl)) return { text: "VERDICT: 1/5 - no verified ATS URL found" };
-  const file = path.join(ROOT, "portals.yml"); const config = (yaml.load(fs.readFileSync(file, "utf8")) as any) || {}; const companies = Array.isArray(config.tracked_companies) ? config.tracked_companies : []; const company = companies.find((item: any) => String(item?.name || "").toLowerCase() === input.toLowerCase()); if (!company) throw new Error(`${input} is not in tracked companies`); company.careers_url = careersUrl; delete company.api; atomicWriteWithBackup(file, yaml.dump(config, { lineWidth: 120, noRefs: true })); return { text: `Updated ${input} to ${careersUrl}\nVERDICT: 5/5 - portal URL repaired` };
+  const file = path.join(ROOT, "portals.yml"); const config = (yaml.load(fs.readFileSync(file, "utf8")) as JsonRecord) || {}; const companies = Array.isArray(config.tracked_companies) ? config.tracked_companies : []; const company = companies.find((item) => item && typeof item === "object" && String((item as JsonRecord).name || "").toLowerCase() === input.toLowerCase()) as JsonRecord | undefined; if (!company) throw new Error(`${input} is not in tracked companies`); company.careers_url = careersUrl; delete company.api; atomicWriteWithBackup(file, yaml.dump(config, { lineWidth: 120, noRefs: true })); return { text: `Updated ${input} to ${careersUrl}\nVERDICT: 5/5 - portal URL repaired` };
 }
 
 export async function runAction(kind: string, input: string): Promise<ActionResult> {

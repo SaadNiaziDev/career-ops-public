@@ -21,7 +21,7 @@ import { ProductTourControls } from "@/components/product-tour/product-tour-host
 
 const SECTIONS = [
   { id: "appearance", label: "Appearance", icon: "palette", file: "this browser" },
-  { id: "engines", label: "AI keys", icon: "key", file: ".env" },
+  { id: "engines", label: "AI providers", icon: "key", file: ".env" },
   { id: "profile", label: "Profile & ranking", icon: "badge", file: "config/profile.yml · portals.yml" },
   { id: "data", label: "Data", icon: "database", file: "data/ · reports/" },
 ] as const;
@@ -204,16 +204,11 @@ export function ConfigForm() {
 
           <ConfigGroup
             id="engines"
-            title="AI provider keys"
+            title="AI providers"
             file=".env"
             active={activeSection === "engines"}
           >
             <div>
-              <p className="text-base font-semibold">Provider keys</p>
-              <p className="mb-4 mt-1 text-[13px] text-[var(--md-sys-color-outline)]">
-                Write-only. A stored key is never sent back to this page — only whether it exists and whether it
-                still reaches its provider.
-              </p>
               <KeysPanel />
             </div>
           </ConfigGroup>

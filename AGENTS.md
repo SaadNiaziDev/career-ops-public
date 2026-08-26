@@ -47,4 +47,4 @@ Keywords may be reformulated but factual claims must never be fabricated. Never 
 
 The UI owns onboarding. A usable profile needs `cv.md`, `config/profile.yml`, `modes/_profile.md`, and `portals.yml`.
 
-Anthropic and OpenRouter are active web providers. Keys are stored write-only in `.env`. Gemini is reserved for future support. Provider calls remain behind `web/src/lib/core/ai-provider.ts`.
+AI workflows use Claude, Codex, or Cursor. Local CLIs are auto-detected; API keys are an optional fallback stored write-only in `.env`. Provider calls remain behind `web/src/lib/core/ai-provider.ts`.

@@ -22,7 +22,7 @@ export async function POST(req: Request) {
       const send = (event: unknown) => controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
       const writeToken = kind === "evaluate" || kind === "pdf" ? acquireTrackerWrite() : null;
       try {
-        send({ type: "status", label: "Web service working" });
+        send({ type: "status", label: kind === "evaluate" ? "Reading the posting" : "Web service working" });
         const result = await runAction(kind, input);
         send({ type: "text", text: result.text });
         send({ type: "done", tokens: 0, costUsd: null, reportN: result.reportN });

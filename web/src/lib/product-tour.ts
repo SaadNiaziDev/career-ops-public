@@ -311,7 +311,7 @@ export const TOUR_PHASES: Record<TourPhaseId, TourPhase> = {
       {
         target: "[data-co-tour='config-worker']",
         title: "AI provider keys",
-        content: "Add provider keys for evaluations, drafting, application planning, and AI Hunt.",
+        content: "Claude, Codex, and Cursor CLIs are detected automatically. Paste an API key only if a CLI is missing.",
         disableBeacon: true,
         placement: "bottom",
       },

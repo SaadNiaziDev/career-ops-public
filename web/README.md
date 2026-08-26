@@ -20,7 +20,7 @@ Point at another checkout with `CAREER_OPS_ROOT=/path/to/career-ops` in `web/.en
 
 ## AI providers
 
-Evaluation, research, and drafting use an Anthropic or OpenRouter API key configured in **Config**. Deterministic workflows such as tracking, scanning, PDF rendering, and liveness checks run locally.
+Evaluation, research, and drafting use Claude, Codex, or Cursor from **Config**. Local CLIs are detected automatically; an API key is only needed if that CLI is not installed. Deterministic workflows such as tracking, scanning, PDF rendering, and liveness checks run locally.
 
 ## Features
 
