@@ -11,11 +11,9 @@ type ExploreMode = "scan" | "ai";
 export function ExploreModeToggle({
   mode,
   onChange,
-  cliConfigured,
 }: {
   mode: ExploreMode;
   onChange: (m: ExploreMode) => void;
-  cliConfigured: boolean;
 }) {
   const items: { value: ExploreMode; label: string; icon: string; cost: CostClass }[] = [
     { value: "scan", label: "Scan", icon: "explore", cost: "free-network" },
@@ -43,9 +41,6 @@ export function ExploreModeToggle({
           );
         })}
       </div>
-      {!cliConfigured && mode === "ai" && (
-        <p className="md-body-small text-[var(--md-sys-color-on-surface-variant)]">needs an AI engine</p>
-      )}
     </div>
   );
 }

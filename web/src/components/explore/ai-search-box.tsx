@@ -15,15 +15,11 @@ export function AiSearchBox({
   intent,
   onIntent,
   onSubmit,
-  cliConfigured,
-  cliName,
   onRunScan,
 }: {
   intent: string;
   onIntent: (s: string) => void;
   onSubmit: () => void;
-  cliConfigured: boolean;
-  cliName?: string;
   onRunScan: () => void;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -65,9 +61,7 @@ export function AiSearchBox({
         />
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <span className="md-body-small text-[var(--md-sys-color-on-surface-variant)]">
-            {cliConfigured ? (
-              <>
-                Reads the public web with <span className="text-[var(--md-sys-color-on-surface)]">{cliName || "your AI engine"}</span> — it costs your tokens.
+            Reads the public web with a local background worker — it costs your tokens.
                 {estimate && (
                   <>
                     {" "}
@@ -82,10 +76,6 @@ export function AiSearchBox({
                     </span>
                   </>
                 )}
-              </>
-            ) : (
-              "Connect an AI engine in Config to use AI search."
-            )}
           </span>
           <button
             type="button"

@@ -20,7 +20,7 @@ const STYLE = `
 @media(prefers-reduced-motion:reduce){.co-aiorb__ring,.co-aiorb__glow{animation:none}}
 `;
 
-export function AiHuntView({ cliName }: { cliName?: string }) {
+export function AiHuntView() {
   const { phase, matchCount, aiTrace, aiCost, offers, status, aiIntent } = useExplore();
   const shown = useCountUp(matchCount);
   const revealing = phase === "revealing";
@@ -61,7 +61,7 @@ export function AiHuntView({ cliName }: { cliName?: string }) {
             number quoted before the run can be checked against the bill. */}
         <div className="co-ailedger">
           <MaterialSymbol name="auto_awesome" size={14} />
-          {cliName || "your AI engine"} · {verifying ? "verifying postings" : "searching the open web"}
+          Local worker · {verifying ? "verifying postings" : "searching the open web"}
           {aiCost.searches > 0 && <span className="opacity-75">· {aiCost.searches} searches</span>}
           {matchCount > 0 && <span className="opacity-75">· {matchCount} found</span>}
           {aiCost.estUsd != null && (

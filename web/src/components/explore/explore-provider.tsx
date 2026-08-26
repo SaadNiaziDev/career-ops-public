@@ -19,7 +19,6 @@ import {
 } from "@/lib/explore";
 import { makeAiStreamParser, type AiTraceChunk } from "@/lib/explore-ai";
 import { estimateSpend, recordSpend, type SpendEstimate } from "@/lib/explore-spend";
-import { readCliConfig, resolveCliIdForRun } from "@/lib/cli-config";
 
 export type Phase =
   | "idle"
@@ -428,13 +427,6 @@ export function ExploreProvider({ children }: { children: React.ReactNode }) {
     aiIntentRef.current = intent;
     setAiIntentState(intent);
 
-    const cliId = await resolveCliIdForRun();
-    if (!cliId) {
-      setModeState("ai");
-      setPhase("blocked");
-      return;
-    }
-
     const { ac, runId, isCurrent } = beginRun();
     appliedAiIntentRef.current = intent;
     setModeState("ai");
@@ -488,7 +480,7 @@ export function ExploreProvider({ children }: { children: React.ReactNode }) {
       const r = await fetch("/api/explore/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: intent, cliId }),
+        body: JSON.stringify({ query: intent }),
         signal: ac.signal,
       });
       if (!isCurrent()) return;
@@ -633,7 +625,7 @@ export function ExploreProvider({ children }: { children: React.ReactNode }) {
     setAiCost(snap.aiCost ?? { searches: 0, candidates: 0, fetches: 0 });
     if (typeof snap.aiIntent === "string") setAiIntent(snap.aiIntent);
     let nextPhase = RUNNING.has(snap.phase) ? (snap.offers.length ? "results" : "idle") : snap.phase;
-    if (nextPhase === "blocked" && readCliConfig().cliId) {
+    if (nextPhase === "blocked") {
       nextPhase = snap.offers.length ? "results" : "idle";
     }
     setPhase(nextPhase);
@@ -685,23 +677,13 @@ export function ExploreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const onConfig = () => {
-      if (phase === "blocked" && readCliConfig().cliId) {
+      if (phase === "blocked") {
         setPhase("idle");
         setError("");
       }
     };
     window.addEventListener("co-config-changed", onConfig);
     return () => window.removeEventListener("co-config-changed", onConfig);
-  }, [phase]);
-
-  useEffect(() => {
-    if (phase !== "blocked") return;
-    void resolveCliIdForRun().then((id) => {
-      if (id) {
-        setPhase("idle");
-        setError("");
-      }
-    });
   }, [phase]);
 
   useEffect(() => {

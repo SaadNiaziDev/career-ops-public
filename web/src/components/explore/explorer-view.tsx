@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { Application, InboxJob, ScanFind } from "@/lib/career-ops";
 import { paramsToFilters, paramsToAi, type ExploreFilters } from "@/lib/explore";
-import { useCliConfig, resolveCliIdForRun } from "@/lib/cli-config";
 import { fmtUsd } from "@/lib/explore-spend";
 import { PageShell } from "@/components/dossier/page-shell";
 import { DossierStack } from "@/components/dossier/dossier-stack";
@@ -75,7 +74,6 @@ export function ExplorerView({
       : undefined;
   const inited = useRef(false);
   const [refineOpen, setRefineOpen] = useState(false);
-  const { cliName, cliConfigured } = useCliConfig();
   const [firstRun, setFirstRun] = useState(false);
 
   // AI URL hydration + auto-hunt lives in ExploreProvider (URL beats sessionStorage).
@@ -111,7 +109,7 @@ export function ExplorerView({
   );
 
   const isAi = mode === "ai";
-  if (running) return isAi ? <AiHuntView cliName={cliName} /> : <DiscoveringState />;
+  if (running) return isAi ? <AiHuntView /> : <DiscoveringState />;
 
   const canDiscover = filters.ats.length > 0;
   // Each tab owns its own results: a settled run belongs to the surface that ran
@@ -147,7 +145,7 @@ export function ExplorerView({
               <Badge tone="warn">New</Badge>
             </div>
             <div className="w-full sm:ml-auto sm:w-auto" data-co-tour="explore-modes">
-              <ExploreModeToggle mode={mode} onChange={setMode} cliConfigured={cliConfigured} />
+              <ExploreModeToggle mode={mode} onChange={setMode} />
             </div>
           </div>
           {!isResults && (
@@ -167,22 +165,12 @@ export function ExplorerView({
         )}
 
         {isAi ? (
-          phase === "blocked" && !cliConfigured ? (
-            <BlockedCard
-              onRetry={() => {
-                void resolveCliIdForRun().then((id) => {
-                  if (id) void discoverAI();
-                });
-              }}
-            />
-          ) : (
+          phase === "blocked" ? <BlockedCard onRetry={() => void discoverAI()} /> : (
             <div className="space-y-6">
               <AiSearchBox
                 intent={aiIntent}
                 onIntent={setAiIntent}
                 onSubmit={() => void discoverAI(aiIntent)}
-                cliConfigured={cliConfigured}
-                cliName={cliName}
                 onRunScan={() => setMode("scan")}
               />
               {/* The hunt's own ledger unmounts with the progress view — this
