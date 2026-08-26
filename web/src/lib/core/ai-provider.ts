@@ -12,7 +12,7 @@ function modelFor(provider: Provider): string {
   return provider === "anthropic" ? process.env.ANTHROPIC_MODEL || "claude-sonnet-4-20250514" : process.env.OPENROUTER_MODEL || "anthropic/claude-sonnet-4";
 }
 
-export async function streamAiPrompt(prompt: string, requested?: string): Promise<ReadableStream<Uint8Array>> {
+export async function streamAiPrompt(prompt: string, requested?: string, options: { webSearch?: boolean } = {}): Promise<ReadableStream<Uint8Array>> {
   const provider = providerFor(requested);
   if (!provider) throw new Error("No AI provider API key is configured");
   const key = readKeyValue(provider);
@@ -20,7 +20,7 @@ export async function streamAiPrompt(prompt: string, requested?: string): Promis
   const response = await fetch(isAnthropic ? "https://api.anthropic.com/v1/messages" : "https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: isAnthropic ? { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" } : { "content-type": "application/json", authorization: `Bearer ${key}`, "http-referer": "https://career-ops.local", "x-title": "career-ops" },
-    body: JSON.stringify(isAnthropic ? { model: modelFor(provider), max_tokens: 8192, stream: true, tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 6 }], messages: [{ role: "user", content: prompt }] } : { model: modelFor(provider), stream: true, messages: [{ role: "user", content: prompt }] }),
+    body: JSON.stringify(isAnthropic ? { model: modelFor(provider), max_tokens: 8192, stream: true, ...(options.webSearch ? { tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 6 }] } : {}), messages: [{ role: "user", content: prompt }] } : { model: modelFor(provider), stream: true, messages: [{ role: "user", content: prompt }] }),
     signal: AbortSignal.timeout(480_000),
   });
   if (!response.ok || !response.body) throw new Error(`${provider} request failed (${response.status})`);
@@ -63,4 +63,17 @@ export async function streamAiPrompt(prompt: string, requested?: string): Promis
       }
     },
   });
+}
+
+export async function completeAiPrompt(prompt: string, requested?: string, options: { webSearch?: boolean } = {}): Promise<string> {
+  const stream = await streamAiPrompt(prompt, requested, options);
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let output = "";
+  for (;;) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    output += decoder.decode(chunk.value, { stream: true });
+  }
+  return output;
 }

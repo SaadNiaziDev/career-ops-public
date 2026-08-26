@@ -1,7 +1,5 @@
-import { spawn } from "node:child_process";
 import type { Page, Frame } from "playwright-core";
-import { extractCodexAgentText, resolveCli, type CliSpec } from "@/lib/clis";
-import { careerOpsRoot } from "@/lib/career-ops";
+import { completeAiPrompt } from "@/lib/core/ai-provider";
 import { dropNewTabs } from "./diagnose";
 import type { DriveStep } from "./issue";
 
@@ -56,47 +54,8 @@ async function snapshot(frame: Frame): Promise<{ text: string; n: number }> {
 
 /** One planner turn. Claude uses resume for cheap loop context; other CLIs get
  *  the full current snapshot each turn and return a single JSON action. */
-function plannerTurn(spec: CliSpec, binPath: string, cliId: string, prompt: string, resumeId: string | null): Promise<{ out: string; sessionId: string | null }> {
-  const isClaude = cliId === "claude";
-  const isCodex = cliId === "codex";
-  const base = resumeId ? ["-p", "--resume", resumeId, prompt] : ["-p", prompt];
-  const args = isClaude
-    ? [...base, "--output-format", "json", "--strict-mcp-config", "--disallowedTools", "Bash,Read,Write,Edit,NotebookEdit,Task,WebFetch,WebSearch,Glob,Grep"]
-    : spec.args(prompt);
-  return new Promise((resolve) => {
-    const child = spawn(binPath, args, { cwd: careerOpsRoot(), env: process.env, stdio: ["ignore", "pipe", "pipe"] });
-    let buf = "";
-    child.stdout.on("data", (d: Buffer) => (buf += d.toString()));
-    child.stderr.on("data", () => {});
-    const killer = setTimeout(() => {
-      try {
-        child.kill("SIGTERM");
-      } catch {
-        /* ignore */
-      }
-    }, 90_000);
-    child.on("close", () => {
-      clearTimeout(killer);
-      let out = buf;
-      let sessionId: string | null = null;
-      if (isCodex) {
-        out = extractCodexAgentText(buf);
-      } else if (isClaude) {
-        try {
-          const j = JSON.parse(buf);
-          out = j.result ?? buf;
-          sessionId = j.session_id ?? null;
-        } catch {
-          /* non-json → use raw */
-        }
-      }
-      resolve({ out, sessionId });
-    });
-    child.on("error", () => {
-      clearTimeout(killer);
-      resolve({ out: buf, sessionId: null });
-    });
-  });
+async function plannerTurn(cliId: string, prompt: string): Promise<string> {
+  return completeAiPrompt(prompt, cliId);
 }
 
 type Action = { action: string; ref?: string; text?: string; value?: string; reason?: string };
@@ -123,11 +82,7 @@ export async function driveSession(
   budget = 10,
   answers?: { label: string; value: string }[],
 ): Promise<DriveResult> {
-  const resolved = resolveCli(cliId);
   const steps: DriveStep[] = [];
-  if (!resolved) {
-    return { reached: false, turns: 0, reason: "Configured AI engine was not found on this machine.", steps };
-  }
   const shot = async () => {
     try {
       return `data:image/jpeg;base64,${(await page.screenshot({ type: "jpeg", quality: 38 })).toString("base64")}`;
@@ -142,7 +97,6 @@ export async function driveSession(
       : `Your goal: FILL this job application with the candidate's answers below, matching each answer to its field by label, across all pages (click 'Next'/'Continue' between pages). Skip any field already correctly filled, and skip file-uploads (handled separately). NEVER submit — when everything is filled and you're on the final page, reply {"action":"done"}.
 ANSWERS (match by the field's label):
 ${answersBlock || "(no answers provided — just reach/observe)"}`;
-  let resumeId: string | null = null;
   let lastUrl = page.url();
 
   const stopVerb = goal === "reach" ? '{"action":"reached_form"}            STOP — the fillable application form is now visible' : '{"action":"done"}                    STOP — every answer is filled (you NEVER submit; the human does)';
@@ -173,8 +127,7 @@ ${snap.text}
 
 Reply ONE action JSON.`;
 
-    const { out, sessionId } = await plannerTurn(resolved.spec, resolved.binPath, cliId, prompt, resumeId);
-    if (sessionId) resumeId = sessionId;
+    const out = await plannerTurn(cliId, prompt).catch(() => "");
     const act = parseAction(out);
     if (!act) {
       const s: DriveStep = { turn, action: "parse-error", detail: out.slice(0, 80), thumb: await shot() };

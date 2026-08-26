@@ -1,9 +1,8 @@
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { extractCodexAgentText, resolveCli, resolveDefaultCli } from "@/lib/clis";
 import { careerOpsRoot, readMemory } from "@/lib/career-ops";
 import { getSession } from "@/lib/apply/session";
+import { completeAiPrompt } from "@/lib/core/ai-provider";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -120,20 +119,20 @@ export async function POST(req: Request) {
 
       const s = sessionId ? getSession(sessionId) : undefined;
       if (!s) return fail("apply session not found (it may have expired)");
-      const active = requestedCliId
-        ? (() => {
-            const selected = resolveCli(requestedCliId);
-            return selected ? { cliId: requestedCliId, ...selected } : null;
-          })()
-        : resolveDefaultCli();
-      if (!active) return fail("No background AI engine is available on this machine");
-      const { cliId, spec, binPath } = active;
-
       const fieldsList = s.fields
         .map((f) => `${f.id}\t${f.type}${f.required ? "*" : ""}\t${f.label}${f.options ? `\t[options: ${f.options.join(" | ")}]` : ""}`)
         .join("\n");
       const mem = readMemory().trim();
-      const prompt = `You are pre-filling a job application for the user (company/role: ${s.title}). Read cv.md and config/profile.yml; if a matching report for this company exists in reports/, read it too. Ground EVERY answer in the REAL candidate — never invent facts.${mem ? `\n\nDurable notes about the user:\n${mem}` : ""}
+      const readLocal = (relative: string) => { try { return fs.readFileSync(path.join(careerOpsRoot(), relative), "utf8"); } catch { return ""; } };
+      const cv = readLocal("cv.md");
+      const profile = readLocal("config/profile.yml");
+      const prompt = `You are pre-filling a job application for the user (company/role: ${s.title}). Ground EVERY answer in the supplied candidate sources — never invent facts.${mem ? `\n\nDurable notes about the user:\n${mem}` : ""}
+
+CV:
+${cv}
+
+PROFILE:
+${profile}
 
 FIELDS (id ⇥ type ⇥ label ⇥ options):
 ${fieldsList}
@@ -147,73 +146,23 @@ For each field give the best answer:
 Output ONLY a compact JSON object mapping each field id → {"value": "...", "needs_confirmation": boolean}. No prose, no markdown, no code fence.`;
 
       log(`Form: "${s.title}" · ${s.fields.length} fields · prompt ${prompt.length} chars · memory ${mem.length} chars`);
-      log(`Planner: ${cliId} (${binPath})`);
-
-      const isClaude = cliId === "claude";
-      const isCodex = cliId === "codex";
-      // --strict-mcp-config with no --mcp-config = load ZERO MCP servers → much
-      // faster startup (skips the user's global playwright/gmail/linear/… servers
-      // the planner doesn't need; it only reads local files).
-      const args = isClaude
-        ? ["-p", prompt, "--permission-mode", "acceptEdits", "--strict-mcp-config", "--allowedTools", "Read,Glob,Grep", "--disallowedTools", "Bash,Write,Edit,NotebookEdit,Task,WebFetch,WebSearch"]
-        : spec.args(prompt);
-      // Scale the timeout with form size (big forms = more drafting). Cap < maxDuration.
-      const killMs = Math.min(300_000, 150_000 + s.fields.length * 6_000);
-      log(`Spawning planner (timeout ${Math.round(killMs / 1000)}s)…`);
-
-      const result = await new Promise<{ buf: string; code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
-        // stdin = /dev/null so the CLI doesn't wait 3s for piped input.
-        const child = spawn(binPath, args, { cwd: careerOpsRoot(), env: process.env, stdio: ["ignore", "pipe", "pipe"] });
-        let buf = "";
-        let firstByteAt = 0;
-        const hb = setInterval(() => {
-          log(`…running ${Math.round((Date.now() - t0) / 1000)}s · ${buf.length} chars received`);
-        }, 4000);
-        child.stdout.on("data", (d: Buffer) => {
-          if (!firstByteAt) {
-            firstByteAt = Date.now();
-            log(`first output byte at ${Math.round((firstByteAt - t0) / 1000)}s`);
-          }
-          buf += d.toString();
-        });
-        child.stderr.on("data", (d: Buffer) => {
-          const e = d.toString().trim();
-          if (e) log(`stderr: ${e.slice(0, 160).replace(/\s+/g, " ")}`);
-        });
-        const killer = setTimeout(() => {
-          log("TIMEOUT reached → SIGTERM");
-          try {
-            child.kill("SIGTERM");
-          } catch {
-            /* ignore */
-          }
-        }, killMs);
-        child.on("close", (code, signal) => {
-          clearTimeout(killer);
-          clearInterval(hb);
-          resolve({ buf, code, signal });
-        });
-        child.on("error", (e) => {
-          clearTimeout(killer);
-          clearInterval(hb);
-          log(`spawn error: ${e.message}`);
-          resolve({ buf, code: null, signal: null });
-        });
+      log(`Provider request started`);
+      const plannerText = await completeAiPrompt(prompt, requestedCliId).catch((error) => {
+        log(`provider error: ${error instanceof Error ? error.message : String(error)}`);
+        return "";
       });
-
-      const plannerText = isCodex ? extractCodexAgentText(result.buf) : result.buf;
-      log(`Planner exited code=${result.code} signal=${result.signal} · ${result.buf.length} raw chars · ${plannerText.length} answer chars`);
+      log(`Provider completed · ${plannerText.length} answer chars`);
       log(`output head: ${plannerText.slice(0, 100).replace(/\s+/g, " ") || "(empty)"}`);
       log(`output tail: ${plannerText.slice(-100).replace(/\s+/g, " ") || "(empty)"}`);
 
       if (!plannerText.trim()) {
-        return fail(result.signal ? "planner was killed before producing any output (try again / smaller form)" : "planner produced no output (check the selected AI engine works in this folder)");
+        return fail("AI provider produced no output (check the configured API key)");
       }
 
       const { obj, truncated } = extractJsonObject(plannerText);
       if (!obj) {
         return fail(
-          result.signal ? "planner was killed mid-answer (form too large/slow) — couldn't recover any fields" : "couldn't parse the planner's answer as JSON",
+          "couldn't parse the provider answer as JSON",
           plannerText.slice(-300),
         );
       }

@@ -56,7 +56,7 @@ export async function POST(req: Request) {
   const prompt = `${mode}${OUTPUT_CONTRACT}${memoryLine}${knownBlock}\n\n--- USER INTENT ---\n${query}\n`;
 
   let stream: ReadableStream<Uint8Array>;
-  try { stream = await streamAiPrompt(prompt, requestedCliId); } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "AI provider unavailable" }, { status: 503 }); }
+  try { stream = await streamAiPrompt(prompt, requestedCliId, { webSearch: true }); } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "AI provider unavailable" }, { status: 503 }); }
 
   return new Response(stream, {
     headers: {

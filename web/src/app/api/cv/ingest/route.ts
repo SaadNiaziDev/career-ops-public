@@ -1,10 +1,9 @@
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { resolveCli, resolveDefaultCli } from "@/lib/clis";
 import { careerOpsRoot } from "@/lib/career-ops";
 import { extractPdfText } from "@/lib/cv/pdf-text";
 import { localCvStream } from "@/lib/cv/quality";
+import { streamAiPrompt } from "@/lib/core/ai-provider";
 
 // Parse a CV (pasted text or an uploaded PDF) into clean cv.md markdown.
 // PDFs are extracted locally first so any CLI (or no CLI) can continue — the
@@ -109,151 +108,14 @@ export async function POST(req: Request) {
     return Response.json({ error: "bad request" }, { status: 400 });
   }
 
-  const resolved = cliId ? resolveCli(cliId) : null;
-  const active = resolved ? { cliId, ...resolved } : resolveDefaultCli();
-  if (!active) {
-    if (extractedText) return localResponse(extractedText);
-    return Response.json({ error: "Connect an AI engine in Config, or paste / drop a .md file." }, { status: 404 });
-  }
-  const { spec, binPath, cliId: activeCliId } = active;
   const prompt = ingestPrompt(promptSource);
-  const isClaude = activeCliId === "claude";
-  const isCodex = activeCliId === "codex";
-  const args = isClaude
-    ? [
-        "-p",
-        prompt,
-        "--output-format",
-        "stream-json",
-        "--verbose",
-        "--include-partial-messages",
-        "--permission-mode",
-        "acceptEdits",
-        "--allowedTools",
-        "Read,Glob,Grep",
-        "--disallowedTools",
-        "Bash,Write,Edit,NotebookEdit,Task,WebFetch,WebSearch",
-      ]
-    : spec.args(prompt);
-
-  let child;
+  let stream: ReadableStream<Uint8Array>;
   try {
-    child = spawn(binPath, args, { cwd: careerOpsRoot(), env: process.env, stdio: ["ignore", "pipe", "pipe"] });
+    stream = await streamAiPrompt(prompt, cliId);
   } catch (e) {
-    return Response.json({ error: e instanceof Error ? e.message : "failed to start the AI engine" }, { status: 500 });
+    if (extractedText) return localResponse(extractedText);
+    return Response.json({ error: e instanceof Error ? e.message : "AI provider unavailable" }, { status: 503 });
   }
-
-  const encoder = new TextEncoder();
-  // The `closed` flag + kill timer live in the OUTER scope so the ReadableStream
-  // `cancel()` callback (fired on client disconnect / response teardown) can flip
-  // `closed` BEFORE the child's late close/error/stderr handlers run — otherwise
-  // they enqueue onto an already-closed controller and throw an UNCAUGHT
-  // "Invalid state: Controller is already closed" that crashes the server (#1155).
-  let closed = false;
-  let killer: ReturnType<typeof setTimeout> | undefined;
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      let buf = "";
-      let emitted = false;
-      killer = setTimeout(() => {
-        try {
-          child.kill("SIGTERM");
-        } catch {
-          /* ignore */
-        }
-      }, 240_000);
-      const safeClose = () => {
-        if (!closed) {
-          closed = true;
-          if (killer) clearTimeout(killer);
-          try {
-            controller.close();
-          } catch {
-            /* already closed */
-          }
-        }
-      };
-      // Every write goes through here: guarded on `closed` AND try/catch'd, so a
-      // lost race with cancel()/close can never throw out of an EventEmitter cb.
-      const safeEnqueue = (s: string): boolean => {
-        if (closed || !s) return false;
-        try {
-          controller.enqueue(encoder.encode(s));
-          return true;
-        } catch {
-          closed = true; // controller already closed underneath us — stop, never crash
-          return false;
-        }
-      };
-      const emit = (s: string) => {
-        if (safeEnqueue(s)) emitted = true;
-      };
-
-      child.stdout.on("data", (d: Buffer) => {
-        if (closed) return;
-        if (isCodex) {
-          buf += d.toString();
-          let nl: number;
-          while ((nl = buf.indexOf("\n")) !== -1) {
-            const line = buf.slice(0, nl).trim();
-            buf = buf.slice(nl + 1);
-            if (!line) continue;
-            try {
-              const ev = JSON.parse(line);
-              if (ev.type === "item.completed" && ev.item?.type === "agent_message") {
-                const text = ev.item.text;
-                if (typeof text === "string") emit(text);
-              }
-            } catch {
-              /* Codex may print non-JSON setup lines before JSONL; ignore them. */
-            }
-          }
-          return;
-        }
-        if (!isClaude) {
-          emit(d.toString());
-          return;
-        }
-        buf += d.toString();
-        let nl: number;
-        while ((nl = buf.indexOf("\n")) !== -1) {
-          const line = buf.slice(0, nl).trim();
-          buf = buf.slice(nl + 1);
-          if (!line) continue;
-          try {
-            const obj = JSON.parse(line);
-            if (obj.type === "stream_event" && obj.event?.type === "content_block_delta") {
-              const text = obj.event.delta?.text;
-              if (typeof text === "string") emit(text);
-            }
-          } catch {
-            /* partial / non-json line */
-          }
-        }
-      });
-      child.stderr.on("data", (d: Buffer) => {
-        const s = d.toString();
-        if (/error|not found|denied|fatal/i.test(s)) safeEnqueue(`\n[${spec.name}] ${s.trim()}\n`);
-      });
-      child.on("error", (e) => {
-        safeEnqueue(`\n[error launching ${spec.name}: ${e.message}]`);
-        safeClose();
-      });
-      child.on("close", () => {
-        if (!emitted) safeEnqueue("<<cv:error>>{\"reason\":\"no-output\"}");
-        safeClose();
-      });
-    },
-    cancel() {
-      closed = true; // a consumer teardown must stop the child handlers from enqueuing
-      if (killer) clearTimeout(killer);
-      try {
-        child.kill("SIGTERM");
-      } catch {
-        /* ignore */
-      }
-    },
-  });
 
   return new Response(stream, {
     headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" },

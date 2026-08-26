@@ -1,5 +1,5 @@
 import type { Frame } from "playwright-core";
-import { streamAiPrompt } from "@/lib/core/ai-provider";
+import { completeAiPrompt } from "@/lib/core/ai-provider";
 import type { ApplyField } from "./extract";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -78,16 +78,7 @@ Return ONLY a JSON array, no prose, no code fence:
 }
 
 async function runPlanner(cliId: string, prompt: string): Promise<string> {
-  const stream = await streamAiPrompt(prompt, cliId);
-  const reader = stream.getReader();
-  const decoder = new TextDecoder();
-  let output = "";
-  for (;;) {
-    const chunk = await reader.read();
-    if (chunk.done) break;
-    output += decoder.decode(chunk.value, { stream: true });
-  }
-  return output;
+  return completeAiPrompt(prompt, cliId);
 }
 
 type Interpreted = { n: number; skip?: boolean; label?: string; type?: string; options?: string[]; required?: boolean };

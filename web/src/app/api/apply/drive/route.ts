@@ -1,7 +1,6 @@
 import { getSession, finalizeDrivenSession, extractCurrent, isApplicationFormFn, handoffSession } from "@/lib/apply/session";
 import { driveSession } from "@/lib/apply/drive";
 import { classifyEmpty } from "@/lib/apply/diagnose";
-import { resolveCli, resolveDefaultCli } from "@/lib/clis";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,14 +17,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "bad json" }, { status: 400 });
   }
   const { sessionId, cliId: requestedCliId, goal = "reach", answers } = body;
-  const active = requestedCliId
-    ? (() => {
-        const selected = resolveCli(requestedCliId);
-        return selected ? { cliId: requestedCliId, ...selected } : null;
-      })()
-    : resolveDefaultCli();
-  const activeCliId = active?.cliId || "";
-  if (!activeCliId) return Response.json({ error: "No background AI engine is available on this machine" }, { status: 404 });
+  const activeCliId = requestedCliId || "claude";
   const s = sessionId ? getSession(sessionId) : undefined;
   if (!s) return Response.json({ error: "apply session not found (it may have expired)" }, { status: 404 });
 
