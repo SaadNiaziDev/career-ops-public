@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { CompanyLogo } from "@/components/company-logo";
 import { CostBadge } from "@/components/cost/cost-badge";
 import { MaterialSymbol } from "@/components/material-symbol";
@@ -22,14 +21,12 @@ function fmtTokens(t: number): string {
 export function ShortlistTray({
   items,
   estimate,
-  hasCli,
   onRemove,
   onClear,
   onScore,
 }: {
   items: ShortItem[];
   estimate: { tokens?: number; usd?: number };
-  hasCli: boolean;
   onRemove: (url: string) => void;
   onClear: () => void;
   onScore: () => void;
@@ -97,7 +94,7 @@ export function ShortlistTray({
                   <span className="hidden text-xs font-normal opacity-80 sm:inline">· {costText}</span>
                 </Md3ActionButton>
               ) : (
-                <ConfirmScore n={n} costText={costText} hasCli={hasCli} onCancel={() => setConfirming(false)} onConfirm={() => { setConfirming(false); onScore(); }} />
+                <ConfirmScore n={n} costText={costText} onCancel={() => setConfirming(false)} onConfirm={() => { setConfirming(false); onScore(); }} />
               )}
             </div>
           </div>
@@ -116,29 +113,14 @@ export function ShortlistTray({
 function ConfirmScore({
   n,
   costText,
-  hasCli,
   onCancel,
   onConfirm,
 }: {
   n: number;
   costText: string;
-  hasCli: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  if (!hasCli) {
-    return (
-      <div className="md3-actions-row text-xs">
-        <span className="text-muted">No AI configured.</span>
-        <Link href="/config" className="inline-flex items-center gap-1 rounded-full border border-brand/40 bg-brand-soft px-3 py-1.5 font-medium text-brand max-sm:min-h-[44px]">
-          <MaterialSymbol name="settings" size={16} /> Set up
-        </Link>
-        <Md3ActionButton variant="text" onClick={onCancel}>
-          Cancel
-        </Md3ActionButton>
-      </div>
-    );
-  }
   return (
     <div className="md3-actions-row">
       <span className="hidden items-center gap-1 text-[11px] text-muted sm:inline-flex">

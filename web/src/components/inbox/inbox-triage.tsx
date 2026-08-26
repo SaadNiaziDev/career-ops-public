@@ -17,7 +17,6 @@ import { cn } from "@/lib/cn";
 
 const SHORTLIST_KEY = "career-ops:shortlist";
 const HIDDEN_KEY = "career-ops:hidden";
-const CONFIG_KEY = "career-ops:config";
 const BATCH = 20;
 
 // The inbox as a TRIAGE surface: Abundance → Triage → Shortlist → Opt-in Score.
@@ -43,7 +42,6 @@ export function InboxTriage({ inbox }: { inbox: InboxJob[] }) {
   const [shortlist, setShortlist] = useState<ShortItem[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  const [hasCli, setHasCli] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -52,8 +50,6 @@ export function InboxTriage({ inbox }: { inbox: InboxJob[] }) {
       if (s) setShortlist(JSON.parse(s));
       const h = localStorage.getItem(HIDDEN_KEY);
       if (h) setHidden(JSON.parse(h));
-      const c = localStorage.getItem(CONFIG_KEY);
-      setHasCli(!!(c && JSON.parse(c).cliId));
     } catch {
       /* ignore */
     }
@@ -334,7 +330,6 @@ export function InboxTriage({ inbox }: { inbox: InboxJob[] }) {
       <ShortlistTray
         items={shortlist}
         estimate={estimate}
-        hasCli={hasCli}
         onRemove={(url) => setShortlist((s) => s.filter((x) => x.url !== url))}
         onClear={() => setShortlist([])}
         onScore={scoreShortlist}
