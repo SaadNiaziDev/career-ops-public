@@ -1,10 +1,8 @@
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { resolveCli, resolveDefaultCli } from "@/lib/clis";
 import { careerOpsRoot, readMemory } from "@/lib/career-ops";
 import { assembleDedupContext } from "@/lib/core/discover";
-import { USAGE_MARK } from "@/lib/explore";
+import { streamAiPrompt } from "@/lib/core/ai-provider";
 
 // AI search orchestrates modes/discover.md by running the USER'S configured CLI
 // headless (CLI-agnostic, like the assistant). Web hunting is slow → generous
@@ -39,17 +37,6 @@ export async function POST(req: Request) {
   const requestedCliId = body.cliId;
   if (!query) return Response.json({ error: "query required" }, { status: 400 });
 
-  const active = requestedCliId
-    ? (() => {
-        const selected = resolveCli(requestedCliId);
-        return selected ? { cliId: requestedCliId, ...selected } : null;
-      })()
-    : resolveDefaultCli();
-  const cliId = active?.cliId;
-  const resolved = active;
-  if (!resolved || !cliId) return Response.json({ error: "No background AI engine is available on this machine" }, { status: 404 });
-  const { spec, binPath } = resolved;
-
   // Read the CANONICAL mode at request time — single source of truth, never a
   // homegrown prompt. Missing (older core) → graceful 400 so the Scan tab stays usable.
   let mode: string;
@@ -68,153 +55,8 @@ export async function POST(req: Request) {
   const knownBlock = lines.length ? `\n\n--- ALREADY KNOWN (dedup — do NOT propose these) ---\n${lines.join("\n")}` : "";
   const prompt = `${mode}${OUTPUT_CONTRACT}${memoryLine}${knownBlock}\n\n--- USER INTENT ---\n${query}\n`;
 
-  const isClaude = cliId === "claude";
-  const isCodex = cliId === "codex";
-  const args = isClaude
-    ? [
-        "-p",
-        prompt,
-        "--output-format",
-        "stream-json",
-        "--verbose",
-        "--include-partial-messages",
-        "--permission-mode",
-        "acceptEdits",
-        "--allowedTools",
-        "Read,WebFetch,WebSearch,Glob,Grep", // WebSearch ADDED vs the read-only assistant
-        "--disallowedTools",
-        "Bash,Write,Edit,NotebookEdit,Task", // proposer-not-writer, by construction
-      ]
-    : spec.args(prompt);
-
-  const child = spawn(binPath, args, { cwd: careerOpsRoot(), env: process.env, stdio: ["ignore", "pipe", "pipe"] });
-
-  const encoder = new TextEncoder();
-  // `closed` + kill timer in the OUTER scope so cancel() can flip `closed` before
-  // the child's late handlers run — otherwise they enqueue onto an already-closed
-  // controller and throw an uncaught "Controller is already closed" (see #1155).
-  let closed = false;
-  let killer: ReturnType<typeof setTimeout> | undefined;
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      let buf = "";
-      let emitted = false;
-      killer = setTimeout(() => {
-        try {
-          child.kill("SIGTERM");
-        } catch {
-          /* ignore */
-        }
-      }, 480_000);
-      const safeClose = () => {
-        if (!closed) {
-          closed = true;
-          if (killer) clearTimeout(killer);
-          try {
-            controller.close();
-          } catch {
-            /* already closed */
-          }
-        }
-      };
-      const safeEnqueue = (s: string): boolean => {
-        if (closed || !s) return false;
-        try {
-          controller.enqueue(encoder.encode(s));
-          return true;
-        } catch {
-          closed = true; // controller already closed underneath us — stop, never crash
-          return false;
-        }
-      };
-      const emit = (s: string) => {
-        if (safeEnqueue(s)) emitted = true;
-      };
-
-      child.stdout.on("data", (d: Buffer) => {
-        if (closed) return;
-        if (isCodex) {
-          buf += d.toString();
-          let nl: number;
-          while ((nl = buf.indexOf("\n")) !== -1) {
-            const line = buf.slice(0, nl).trim();
-            buf = buf.slice(nl + 1);
-            if (!line) continue;
-            try {
-              const ev = JSON.parse(line);
-              if (ev.type === "item.completed" && ev.item?.type === "agent_message") {
-                const text = ev.item.text;
-                if (typeof text === "string") emit(text);
-              } else if (ev.type === "turn.completed") {
-                const u = ev.usage || {};
-                const tokens = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_write_input_tokens || 0);
-                if (tokens > 0) emit(`\n${USAGE_MARK}${JSON.stringify({ usd: 0, tokens })}\n`);
-              }
-            } catch {
-              /* Codex may print non-JSON setup lines before JSONL; ignore them. */
-            }
-          }
-          return;
-        }
-        if (!isClaude) {
-          emit(d.toString());
-          return;
-        }
-        buf += d.toString();
-        let nl: number;
-        while ((nl = buf.indexOf("\n")) !== -1) {
-          const line = buf.slice(0, nl).trim();
-          buf = buf.slice(nl + 1);
-          if (!line) continue;
-          try {
-            const obj = JSON.parse(line);
-            if (obj.type === "stream_event" && obj.event?.type === "content_block_delta") {
-              const text = obj.event.delta?.text;
-              if (typeof text === "string") emit(text);
-            } else if (obj.type === "result") {
-              // What the run ACTUALLY cost. Explore shows this next to the
-              // estimate it quoted before the run (blueprint S04 · gap 6).
-              const usd = Number(obj.total_cost_usd);
-              const u = obj.usage ?? {};
-              const tokens =
-                Number(u.input_tokens ?? 0) +
-                Number(u.output_tokens ?? 0) +
-                Number(u.cache_read_input_tokens ?? 0) +
-                Number(u.cache_creation_input_tokens ?? 0);
-              if (Number.isFinite(usd) || tokens > 0) {
-                emit(`\n${USAGE_MARK}${JSON.stringify({ usd: Number.isFinite(usd) ? usd : 0, tokens })}\n`);
-              }
-            }
-          } catch {
-            /* partial / non-json line — skip */
-          }
-        }
-      });
-      child.stderr.on("data", (d: Buffer) => {
-        const s = d.toString();
-        if (/error|not found|denied|fatal/i.test(s)) {
-          safeEnqueue(`\n[${spec.name}] ${s.trim()}\n`);
-        }
-      });
-      child.on("error", (e) => {
-        safeEnqueue(`\n[error launching ${spec.name}: ${e.message}]`);
-        safeClose();
-      });
-      child.on("close", () => {
-        if (!emitted) safeEnqueue("_(no output — is the AI engine authenticated?)_");
-        safeClose();
-      });
-    },
-    cancel() {
-      closed = true;
-      if (killer) clearTimeout(killer);
-      try {
-        child.kill("SIGTERM");
-      } catch {
-        /* ignore */
-      }
-    },
-  });
+  let stream: ReadableStream<Uint8Array>;
+  try { stream = await streamAiPrompt(prompt, requestedCliId); } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "AI provider unavailable" }, { status: 503 }); }
 
   return new Response(stream, {
     headers: {
