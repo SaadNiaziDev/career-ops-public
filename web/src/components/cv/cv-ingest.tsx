@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -12,7 +11,6 @@ import { Md3Textarea } from "@/components/ui/md3-input";
 import { cn } from "@/lib/cn";
 import { instrumentSerif } from "@/lib/fonts";
 import { cvReadiness, parseCvStream, seedFromCvMarkdown, type CvSeed } from "@/lib/cv/quality";
-import { cliDisplayName, resolveCliIdForRun } from "@/lib/cli-config";
 import { markPhaseComplete } from "@/lib/product-tour";
 
 type Phase = "input" | "parsing" | "review" | "saving" | "error";
@@ -27,11 +25,9 @@ const STYLE = `
 export function CvIngest({
   onSaved,
   afterSave = "home",
-  cliId: cliIdProp = null,
 }: {
   onSaved?: () => void;
   afterSave?: "home" | "stay";
-  cliId?: string | null;
 }) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("input");
@@ -45,39 +41,16 @@ export function CvIngest({
 
   const readiness = md ? cvReadiness(md) : null;
 
-  const runStream = useCallback(async (init: RequestInit, explicitCliId?: string | null) => {
+  const runStream = useCallback(async (init: RequestInit) => {
     setPhase("parsing");
     setTrace("Reading your CV…");
     setErr("");
-    const resolvedCli = explicitCliId ?? cliIdProp ?? (await resolveCliIdForRun());
-    setActiveCliLabel(resolvedCli ? (cliDisplayName(resolvedCli) ?? resolvedCli) : null);
     try {
-      let reqInit = init;
-      if (resolvedCli) {
-        const headers = new Headers(init.headers);
-        if (init.body instanceof FormData) {
-          const form = new FormData();
-          for (const [k, v] of init.body.entries()) form.append(k, v);
-          form.set("cliId", resolvedCli);
-          reqInit = { ...init, body: form };
-        } else if (typeof init.body === "string") {
-          try {
-            const parsed = JSON.parse(init.body) as Record<string, unknown>;
-            reqInit = { ...init, body: JSON.stringify({ ...parsed, cliId: resolvedCli }) };
-          } catch {
-            reqInit = init;
-          }
-        }
-      }
-      const r = await fetch("/api/cv/ingest", reqInit);
+      const r = await fetch("/api/cv/ingest", init);
       const ctype = r.headers.get("content-type") || "";
       if (ctype.includes("application/json")) {
         const d = (await r.json().catch(() => ({}))) as { error?: string };
-        if (r.status === 404) {
-          setErr("needs-cli");
-        } else {
-          setErr(d.error || "Couldn't parse the CV — paste the text instead.");
-        }
+        setErr(d.error || "Couldn't parse the CV — paste the text instead.");
         setPhase("error");
         return;
       }
@@ -116,7 +89,7 @@ export function CvIngest({
       setErr(e instanceof Error ? e.message : "stream error");
       setPhase("error");
     }
-  }, [cliIdProp]);
+  }, []);
 
   const ingestText = (text: string) => {
     const trimmed = text.trim();
@@ -150,7 +123,6 @@ export function CvIngest({
   };
 
   const [saveErr, setSaveErr] = useState("");
-  const [activeCliLabel, setActiveCliLabel] = useState<string | null>(null);
   const save = async () => {
     if (!md.trim()) {
       setSaveErr("Your CV looks empty — paste it again.");
@@ -259,20 +231,11 @@ export function CvIngest({
             </Md3ActionButton>
           </div>
         </div>
-        {phase === "error" &&
-          (err === "needs-cli" ? (
-            <div className="md3-alert md3-alert--warning flex-wrap items-center">
-              <MaterialSymbol name="warning" size={14} className="shrink-0" />
-              <span>Paste the CV text or drop a .md file — no AI engine needed. A PDF still works without one; connecting an engine only polishes the formatting.</span>
-              <Link href="/config" className="ml-auto">
-                <Md3ActionButton icon="arrow_forward">Connect your AI engine</Md3ActionButton>
-              </Link>
-            </div>
-          ) : (
+        {phase === "error" && (
             <p className="flex items-center gap-1.5 text-[13px] text-[var(--md-sys-color-on-tertiary-container)]">
               <MaterialSymbol name="warning" size={14} className="shrink-0" /> {err}
             </p>
-          ))}
+        )}
       </div>
     );
   }
@@ -287,7 +250,7 @@ export function CvIngest({
         </div>
         <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--md-sys-color-tertiary)_30%,transparent)] bg-[var(--md-sys-color-tertiary-container)] px-2.5 py-1 text-[11px] font-semibold text-[var(--md-sys-color-on-tertiary-container)]">
           <span className="size-1.5 rounded-full bg-[var(--md-sys-color-tertiary)]" />{" "}
-          {activeCliLabel ? `${activeCliLabel} formatting…` : "Local extract · no tokens"}
+          Local processing · review before saving
         </div>
         {md && (
           <div className="co-cvtrace mt-4 max-h-40 overflow-hidden rounded-lg border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-3 text-[11px] text-[var(--md-sys-color-outline)]">
