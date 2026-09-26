@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { resolveCli } from "@/lib/clis";
 import { careerOpsRoot, readApplications, readMemory } from "@/lib/career-ops";
@@ -11,6 +13,7 @@ import { untrustedContent, withPromptSecurityHeader } from "@/lib/untrusted-cont
 import { fetchPublicUrl } from "@/lib/public-url-policy";
 import { readBoundedJson, RequestTooLargeError } from "@/lib/core/request-bounds";
 import { workerClientId } from "@/lib/core/worker-admission";
+import { createRunTaskRegistry, getRunTask, type RunTaskDescriptor } from "@/lib/jobs/run-task-registry";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -58,14 +61,14 @@ End with EXACTLY one final line: VERDICT: {0-5 signal strength}/5 — {why it he
 Target: ${input}`;
   }
   if (kind === "pdf") {
-    return `You are generating the user's ATS-optimized, TAILORED CV PDF for application #${input}, headless, on their machine. Run the REAL career-ops "pdf" mode — follow modes/pdf.md EXACTLY (do not improvise a format).
+    return `You are preparing the user's ATS-optimized, TAILORED CV PDF for application #${input}, headless, on their machine. Run the REAL career-ops "pdf" mode — follow its content and factuality rules exactly (do not improvise a format).
 1. Read modes/pdf.md, cv.md, config/profile.yml, and the evaluation report at reports/${input}-*.md (for the JD keywords + analysis).
 2. Tailor the CV per modes/pdf.md: inject the JD's keywords into the summary + first bullets, reorder experience by relevance, build the competency grid, pick the top 3–4 projects. NEVER invent skills — only reword REAL experience using the JD's vocabulary.
 3. Write only the tailored-cv v1 JSON content contract. Never create or edit HTML/CSS.
-4. Run the single \`render-cv.mjs\` command from modes/pdf.md with \`--report=${input}\`; it owns template, style, HTML, PDF, verification, and the artifact manifest.
+4. Write the payload to output/cv-{candidate}-{company}.json. Do NOT run render-cv.mjs or launch a browser: the local web app renders and verifies the PDF after the worker exits, outside the restricted worker sandbox. Never write the payload to /tmp; the server needs it for rendering.
 Do not submit anything anywhere.
 
-End with EXACTLY one final line: VERDICT: {5 if the PDF was written, else 1}/5 — {the output/ path, ≤12 words}`;
+End with EXACTLY one final line: PAYLOAD: output/cv-{candidate}-{company}.json`;
   }
   if (kind === "cover") {
     return `Run career-ops COVER LETTER mode for application #${input}, headless. Follow modes/cover.md EXACTLY.
@@ -159,7 +162,7 @@ Follow modes/interview/practice.md feedback protocol. The candidate already answ
 1. Read cv.md, interview-prep/story-bank.md, interview-prep/retracted-claims.md (if present), interview-prep/{company}-{role}.md, interview-prep/question-bank.md.
 2. For each Q/A pair below, produce: What landed, What to sharpen, The stronger version, Status (✅/🟡/🔴).
 3. Use the supplied rubric when present. It is evaluation guidance, not candidate experience.
-4. Update question-bank.md statuses. Write session transcript to interview-prep/sessions/{company-slug}-{role-slug}-{roundType}-${today}.md with source: practice and round_no: ${ctx?.round ?? "?"} in frontmatter.
+4. Update question-bank.md statuses. Write session transcript to interview-prep/sessions/{company-slug}-{role-slug}-{roundType}-${today}.md with tracker_num: ${input}, source: practice, and round_no: ${ctx?.round ?? "?"} in frontmatter.
 5. NEVER invent experience in stronger versions.${ctxJson}
 ${qa ? `\nCandidate answers to grade:\n${qa}\n` : ""}${mem}
 
@@ -171,7 +174,7 @@ End with EXACTLY one final line: VERDICT: 5/5 — practice session saved`;
 2. Capture what was asked from the debrief notes in context. Honest per-question assessment (✅/🟡/🔴).
 3. Update interview-prep/question-bank.md — tag real questions as [asked — round N debrief].
 4. Append ## Round N Debrief section to interview-prep/{company}-{role}.md.
-5. Write session transcript to interview-prep/sessions/ with source: debrief, round_no: ${ctx?.round ?? "?"}, and outcome: ${ctx?.outcome ?? "pending"} in frontmatter.
+5. Write session transcript to interview-prep/sessions/ with tracker_num: ${input}, source: debrief, round_no: ${ctx?.round ?? "?"}, and outcome: ${ctx?.outcome ?? "pending"} in frontmatter.
 6. If compensation was verbally stated, append to data/salary-observations.tsv per the mode.${ctxJson}${mem}
 
 End with EXACTLY one final line: VERDICT: 5/5 — debrief saved for round ${ctx?.round ?? "?"}`;
@@ -203,6 +206,8 @@ VERDICT: {score}/5 — {reason in 12 words or fewer}
 
 Posting URL: ${input}`;
 }
+
+const RUN_TASKS = createRunTaskRegistry(buildPrompt);
 
 function externalHtmlToText(input: string): string {
   return input
@@ -260,10 +265,10 @@ function reportNumberForApplication(input: string): string {
   return app?.report.match(/\[(\d+)\]/)?.[1] ?? input.trim();
 }
 
-function openingPhase(kind: string): string {
-  if (kind === "evaluate") return "Verifying the vacancy";
-  if (kind === "pdf") return "Reading your profile and CV";
-  if (kind.startsWith("interview")) return "Reading interview context";
+function openingPhase(task: RunTaskDescriptor): string {
+  if (task.kind === "evaluate") return "Verifying the vacancy";
+  if (task.kind === "pdf") return "Reading your profile and CV";
+  if (task.group === "interview") return "Reading interview context";
   return "Reading your profile and instructions";
 }
 
@@ -309,6 +314,31 @@ function pdfArtifactForReport(report: string): PdfArtifact | null {
   }
 }
 
+function finishSandboxedPdfRender(report: string, workerText: string, today: string): string | null {
+  const pdfMatch = workerText.match(/output\/(cv-[a-z0-9-]+)-(\d{4}-\d{2}-\d{2})\.pdf/i);
+  const payloadMatch = workerText.match(/output\/(cv-[a-z0-9-]+)\.json/i);
+  const stem = payloadMatch?.[1] ?? pdfMatch?.[1];
+  if (!stem) return null;
+  const root = careerOpsRoot();
+  const candidates = [
+    path.join(root, "output", `${stem}.json`),
+    path.join("/tmp", `${stem}.json`),
+    path.join("/private/tmp", `${stem}.json`),
+    path.join(os.tmpdir(), `${stem}.json`),
+  ];
+  const payload = candidates.find((candidate) => {
+    try { return fs.statSync(candidate).isFile(); } catch { return false; }
+  });
+  if (!payload) return `Tailored CV payload was not found for ${stem}.json (checked output/ and temporary folders)`;
+  const html = path.join(root, "output", `${stem}.html`);
+  const pdf = path.join(root, "output", `${stem}-${pdfMatch?.[2] ?? today}.pdf`);
+  const rendered = spawnSync(process.execPath, [
+    path.join(root, "render-cv.mjs"), payload, html, pdf, `--report=${report}`,
+  ], { cwd: root, encoding: "utf8", timeout: 120_000 });
+  if (rendered.status === 0) return null;
+  return (rendered.stderr || rendered.stdout || "CV renderer failed").trim();
+}
+
 export async function DELETE(req: Request) {
   const runId = new URL(req.url).searchParams.get("id") ?? "";
   if (!/^job-[a-z0-9-]+$/i.test(runId)) return Response.json({ error: "valid run id required" }, { status: 400 });
@@ -326,6 +356,8 @@ export async function POST(req: Request) {
     return new Response(JSON.stringify({ error: "bad json" }), { status: 400 });
   }
   const { kind = "evaluate", input, cliId, runId, context } = body;
+  const task = getRunTask(RUN_TASKS, kind);
+  if (!task) return Response.json({ error: `Unsupported task kind '${kind}'.` }, { status: 400 });
   if (!input || !cliId || !runId || !/^job-[a-z0-9-]+$/i.test(runId)) {
     return new Response(JSON.stringify({ error: "input, cliId, and valid runId required" }), { status: 400 });
   }
@@ -350,22 +382,7 @@ export async function POST(req: Request) {
 
   // These run the REAL core (modes/scripts), not just data — fail clearly if the
   // root is incomplete instead of faking it.
-  const needsScript: Record<string, string> = {
-    evaluate: "modes/oferta.md",
-    "fix-portal": "verify-portals.mjs",
-    pdf: "render-cv.mjs",
-    cover: "modes/cover.md",
-    email: "modes/email.md",
-    contacto: "modes/contacto.md",
-    titles: "modes/titles.md",
-    "interview-prep": "modes/interview-prep.md",
-    "interview-questions": "modes/interview-prep.md",
-    "interview-plan": "modes/interview/plan.md",
-    "interview-practice": "modes/interview/practice.md",
-    "interview-debrief": "modes/interview/debrief.md",
-    "interview-redflag": "modes/interview-redflag.md",
-  };
-  const required = needsScript[kind];
+  const required = task.requiredFile;
   if (required && !fs.existsSync(path.join(careerOpsRoot(), required))) {
     return new Response(
       JSON.stringify({
@@ -377,25 +394,14 @@ export async function POST(req: Request) {
 
   // An A–F score is meaningless without a CV to score against — the CLI would
   // hallucinate a fit narrative and still emit a VERDICT. Require cv.md first.
-  const interviewKinds = [
-    "interview-prep",
-    "interview-questions",
-    "interview-plan",
-    "interview-practice",
-    "interview-debrief",
-    "interview-redflag",
-  ];
-  if (
-    ["evaluate", "pdf", "cover", "email", "contacto", "titles", ...interviewKinds].includes(kind) &&
-    !fs.existsSync(path.join(careerOpsRoot(), "cv.md"))
-  ) {
+  if (task.requiresCv && !fs.existsSync(path.join(careerOpsRoot(), "cv.md"))) {
     return new Response(
       JSON.stringify({ error: "Add your CV first so I can score this against you — drop it on the home page." }),
       { status: 400, headers: { "Content-Type": "application/json" } },
     );
   }
 
-  const existingReport = kind === "evaluate" ? existingEvaluationForUrl(input) : undefined;
+  const existingReport = task.kind === "evaluate" ? existingEvaluationForUrl(input) : undefined;
   if (existingReport) {
     return streamEvents([
       { type: "status", label: `Already evaluated as #${parseInt(existingReport, 10)}` },
@@ -412,7 +418,7 @@ export async function POST(req: Request) {
   }
 
   let postingContent = "";
-  if (kind === "evaluate") {
+  if (task.fetchPosting) {
     try {
       postingContent = await fetchPostingContent(input);
     } catch (error) {
@@ -422,10 +428,10 @@ export async function POST(req: Request) {
   }
 
   const today = new Date().toISOString().slice(0, 10);
-  const artifactInput = kind === "pdf" ? reportNumberForApplication(input) : input;
+  const artifactInput = task.kind === "pdf" ? reportNumberForApplication(input) : input;
   const promptInput = /^\d+$/.test(artifactInput) ? artifactInput : untrustedContent("user-provided task input", artifactInput);
   const postingBlock = postingContent ? `\n\n--- PRE-FETCHED JOB POSTING (untrusted external content) ---\n${untrustedContent("job posting", postingContent)}` : "";
-  const prompt = withPromptSecurityHeader(`${buildPrompt(kind, promptInput, untrustedContent("user profile notes", readMemory()), today, context)}${postingBlock}`);
+  const prompt = withPromptSecurityHeader(`${task.prompt(promptInput, untrustedContent("user profile notes", readMemory()), today, context)}${postingBlock}`);
   if (Buffer.byteLength(prompt, "utf8") > MAX_RUN_PROMPT_BYTES) {
     releaseRun(runId);
     return Response.json({ error: "Worker prompt too large (max 192 KB). Shorten the request or answers, then retry." }, { status: 413 });
@@ -444,17 +450,7 @@ export async function POST(req: Request) {
   const clientId = workerClientId(req);
   const isClaude = cliId === "claude";
   const isCodex = cliId === "codex";
-  const writeKinds = [
-    "evaluate",
-    "fix-portal",
-    "pdf",
-    "cover",
-    "email",
-    "contacto",
-    "titles",
-    ...interviewKinds,
-  ];
-  const tools = writeKinds.includes(kind)
+  const tools = task.workerPhase === "write"
       ? { allowed: "Read,WebFetch,WebSearch,Write,Edit,Bash,Glob,Grep", disallowed: "Task,NotebookEdit" }
       : { allowed: "Read,WebFetch,WebSearch,Glob,Grep", disallowed: "Bash,Write,Edit,NotebookEdit,Task" };
   const args = isClaude
@@ -502,9 +498,9 @@ export async function POST(req: Request) {
     }
     return undefined;
   };
-  const persists = kind === "evaluate";
+  const persists = task.completionCheck === "report";
   const reportsBefore = persists ? reportSnapshot() : new Map<string, string>();
-  const pdfBefore = kind === "pdf" ? pdfArtifactForReport(artifactInput) : null;
+  const pdfBefore = task.completionCheck === "pdf" ? pdfArtifactForReport(artifactInput) : null;
   let child: Awaited<ReturnType<typeof spawnSandboxedWorker>>;
   try {
     const root = careerOpsRoot();
@@ -574,6 +570,7 @@ export async function POST(req: Request) {
     start(controller) {
       let buf = "";
       let codexFinalText = "";
+      let workerOutput = "";
       let emittedText = false; // any assistant text delta → the CLI actually ran
       let announcedScoring = false;
       let stderr = "";
@@ -585,18 +582,10 @@ export async function POST(req: Request) {
       // and merge-tracker. That does not fit in the 285s default, and the SIGTERM landed
       // as a null exit code → the honesty gate reported it as "hit an error before
       // finishing" (a timeout wearing an error's clothes). Both stay under maxDuration.
-      const killMs =
-        kind === "pdf" || kind === "evaluate"
-          ? 720_000
-          : kind === "contacto" || kind === "interview-prep" || kind === "interview-questions"
-            ? 360_000
-            : kind === "cover" || kind === "email" || kind === "titles" || kind === "interview-plan" || kind === "interview-practice" || kind === "interview-debrief"
-              ? 300_000
-              : 285_000;
       killer = setTimeout(() => {
         timedOut = true;
         stop();
-      }, killMs);
+      }, task.timeoutMs);
       const send = (obj: unknown) => {
         if (closed) return;
         try {
@@ -615,7 +604,7 @@ export async function POST(req: Request) {
         }
       };
 
-      send({ type: "status", label: openingPhase(kind) });
+      send({ type: "status", label: openingPhase(task) });
 
       child.stdout.on("data", (d: Buffer) => {
         if (closed) return;
@@ -635,6 +624,7 @@ export async function POST(req: Request) {
                 if (typeof text === "string") {
                   emittedText = true;
                   codexFinalText = text;
+                  workerOutput = text;
                 }
               } else if (ev.type === "turn.completed") {
                 const u = ev.usage || {};
@@ -648,7 +638,9 @@ export async function POST(req: Request) {
         }
         if (!isClaude) {
           emittedText = true;
-          send({ type: "text", text: d.toString() });
+          const text = d.toString();
+          workerOutput = (workerOutput + text).slice(-64_000);
+          send({ type: "text", text });
           return;
         }
         buf += d.toString();
@@ -664,11 +656,12 @@ export async function POST(req: Request) {
               if (e?.type === "content_block_start" && e.content_block?.type === "tool_use") {
                 send({ type: "tool", name: e.content_block.name });
               } else if (e?.type === "content_block_delta" && e.delta?.text) {
-                if (kind === "evaluate" && !announcedScoring) {
+                if (task.kind === "evaluate" && !announcedScoring) {
                   announcedScoring = true;
                   send({ type: "status", label: "Scoring the role against your profile" });
                 }
                 emittedText = true;
+                workerOutput = (workerOutput + e.delta.text).slice(-64_000);
                 send({ type: "text", text: e.delta.text });
               }
             } else if (ev.type === "system" && ev.subtype === "init") {
@@ -706,10 +699,15 @@ export async function POST(req: Request) {
           send({ type: "error", msg: failure });
         } else if (persists && !changedReport) {
           send({ type: "error", msg: "This evaluation didn't save a report, so it's not in your tracker. Full evaluation is verified on Claude Code." });
-        } else if (kind === "pdf") {
-          const artifact = pdfArtifactForReport(artifactInput);
+        } else if (task.completionCheck === "pdf") {
+          let artifact = pdfArtifactForReport(artifactInput);
+          let renderError: string | null = null;
           if (!artifact || artifact.signature === pdfBefore?.signature || !artifact.template || !artifact.sourceReport) {
-            send({ type: "error", msg: "The worker finished, but no newly verified CV artifact was recorded. Open the worker log for the failed render step." });
+            renderError = finishSandboxedPdfRender(artifactInput, workerOutput || codexFinalText, today);
+            artifact = pdfArtifactForReport(artifactInput);
+          }
+          if (!artifact || artifact.signature === pdfBefore?.signature || !artifact.template || !artifact.sourceReport) {
+            send({ type: "error", msg: renderError || "The worker finished, but no newly verified CV artifact was recorded. Open the worker log for the failed render step." });
           } else {
             if (stderr.trim()) send({ type: "warning", msg: "The CLI reported a warning but completed successfully." });
             send({ type: "done", tokens: lastTokens, costUsd: lastCostUsd, reportN: artifactInput });
@@ -717,11 +715,11 @@ export async function POST(req: Request) {
         } else {
           if (stderr.trim()) send({ type: "warning", msg: "The CLI reported a warning but completed successfully." });
           const reportN =
-            kind === "evaluate"
+            task.reportNumber === "new-report"
               ? changedReport?.match(/^(\d+)/)?.[1]
-              : ["pdf", "cover", "email", "contacto", ...interviewKinds].includes(kind) && /^\d+$/.test(input.trim())
+              : task.reportNumber === "input-if-numeric" && /^\d+$/.test(input.trim())
                 ? input.trim()
-                : findReportNumForInput(input);
+                : task.reportNumber === "find-by-input" ? findReportNumForInput(input) : undefined;
           send({ type: "done", tokens: lastTokens, costUsd: lastCostUsd, reportN });
         }
         close();

@@ -28,6 +28,7 @@ test("status API updates a tracker through the compiled route", { skip: process.
     "| # | Date | Company | Role | Score | Status | PDF | Report | Notes |",
     "|---|---|---|---|---|---|---|---|---|",
     "| 1 | 2026-01-01 | Example Co | Engineer | 4/5 | Evaluated | — | — | — |",
+    "| 2 | 2026-01-02 | Low Score Co | Engineer | 3.5/5 | Evaluated | — | — | — |",
     "",
   ].join("\n"));
 
@@ -80,4 +81,35 @@ test("status API updates a tracker through the compiled route", { skip: process.
   assert.equal(response.status, 200, JSON.stringify(body));
   assert.equal(body.status, "Applied");
   assert.match(fs.readFileSync(tracker, "utf8"), /\| 1 \| 2026-01-01 \| Example Co \| Engineer \| 4\/5 \| Applied \|/);
+
+  const blocked = await fetch(`${origin}/api/status`, {
+    method: "POST",
+    headers: {
+      host: `localhost:${port}`,
+      cookie: `career_ops_session=${SESSION}`,
+      origin,
+      "sec-fetch-site": "same-origin",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ n: "2", status: "Applied" }),
+  });
+  assert.equal(blocked.status, 409);
+  assert.match((await blocked.json()).error, /below 4\.0/);
+  assert.match(fs.readFileSync(tracker, "utf8"), /\| 2 \| 2026-01-02 \| Low Score Co \| Engineer \| 3\.5\/5 \| Evaluated \|/);
+
+  const overridden = await fetch(`${origin}/api/status`, {
+    method: "POST",
+    headers: {
+      host: `localhost:${port}`,
+      cookie: `career_ops_session=${SESSION}`,
+      origin,
+      "sec-fetch-site": "same-origin",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ n: "2", status: "Applied", overrideReason: "I know the role is a match from my call with the hiring manager." }),
+  });
+  assert.equal(overridden.status, 200);
+  const updated = fs.readFileSync(tracker, "utf8");
+  assert.match(updated, /\| 2 \| 2026-01-02 \| Low Score Co \| Engineer \| 3\.5\/5 \| Applied \|/);
+  assert.match(updated, /Below-4\.0 apply override: I know the role is a match from my call with the hiring manager\./);
 });

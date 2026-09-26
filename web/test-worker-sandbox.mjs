@@ -95,7 +95,7 @@ test("provider CLI flags separate fetch from local-write and shell capabilities"
   assert.doesNotMatch(write[write.indexOf("--allowedTools") + 1], /WebFetch|WebSearch/);
   assert.equal(write.filter((arg) => arg === "--allowedTools").length, 1);
   assert.match(write[write.indexOf("--disallowedTools") + 1], /WebFetch,WebSearch/);
-  assert.deepEqual(codex.slice(2, 6), ["--sandbox", "workspace-write", "--ask-for-approval", "never"]);
+  assert.deepEqual(codex, ["exec", "--json", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "--sandbox", "workspace-write", "prompt"]);
   assert.equal(codex.includes("danger-full-access"), false);
   assert.equal(codex.includes("on-request"), false);
 });

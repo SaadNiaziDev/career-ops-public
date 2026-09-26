@@ -5,6 +5,7 @@ import fs from "node:fs";
 import type { Readable } from "node:stream";
 import { SandboxManager, type SandboxRuntimeConfig } from "@anthropic-ai/sandbox-runtime";
 import { acquireWorkerSlot } from "./core/worker-admission.ts";
+import { getRunTaskPolicy } from "./jobs/run-task-registry.ts";
 
 export type WorkerPhase = "fetch" | "local-analysis" | "write";
 export type WorkerCapabilities = {
@@ -67,27 +68,14 @@ const TASK_PHASE: Record<string, WorkerPhase> = {
   "form-prefill": "local-analysis",
   "cv-ingest": "local-analysis",
   "local-analysis": "local-analysis",
-  evaluate: "write",
-  "fix-portal": "write",
-  pdf: "write",
-  cover: "write",
-  email: "write",
-  contacto: "write",
-  titles: "write",
-  "interview-prep": "write",
-  "interview-questions": "write",
-  "interview-plan": "write",
-  "interview-practice": "write",
-  "interview-debrief": "write",
-  "interview-redflag": "write",
 };
 
 const PROVIDER = {
   claude: { domains: ["api.anthropic.com"], env: ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"] },
-  codex: { domains: ["api.openai.com", "chatgpt.com"], env: ["OPENAI_API_KEY"] },
+  codex: { domains: ["api.openai.com", "chatgpt.com"], env: ["OPENAI_API_KEY", "CODEX_ACCESS_TOKEN"] },
 } as const;
 
-const COMBINED_FETCH_WRITE_TASKS = new Set(["pdf", "cover", "contacto", "interview-prep", "interview-questions"]);
+const COMBINED_FETCH_WRITE_TASKS = new Set(["cover", "contacto", "interview-prep", "interview-questions"]);
 
 let initialized: Promise<void> | undefined;
 
@@ -110,7 +98,7 @@ function initializeSandbox(): Promise<void> {
 
 /** Fail closed until a provider/task combination has an explicit policy. */
 export function workerCapabilities(task: string, cliId: string): WorkerCapabilities {
-  const phase = TASK_PHASE[task];
+  const phase = getRunTaskPolicy(task)?.workerPhase ?? TASK_PHASE[task];
   if (!phase || !(cliId in PROVIDER)) {
     throw new Error(`Worker task '${task}' with CLI '${cliId}' is not supported by the security profile.`);
   }
@@ -205,6 +193,16 @@ function allowlistedEnv(cliId: keyof typeof PROVIDER, input: NodeJS.ProcessEnv):
   return out;
 }
 
+function codexLoginAuth(): string | undefined {
+  try {
+    const contents = fs.readFileSync(path.join(os.homedir(), ".codex", "auth.json"), "utf8");
+    const auth = JSON.parse(contents) as { tokens?: { access_token?: unknown } };
+    return typeof auth.tokens?.access_token === "string" ? contents : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
@@ -259,7 +257,16 @@ export function workerCliArgs(cliId: string, args: string[], capabilities: Worke
       bounded.push(arg);
     }
     const prompt = bounded.pop();
-    return [...bounded, "--sandbox", capabilities.readOnly ? "read-only" : "workspace-write", "--ask-for-approval", "never", ...(prompt === undefined ? [] : [prompt])];
+    return [
+      ...bounded,
+      "--ephemeral",
+      "--ignore-user-config",
+      "--ignore-rules",
+      "--skip-git-repo-check",
+      "--sandbox",
+      capabilities.readOnly ? "read-only" : "workspace-write",
+      ...(prompt === undefined ? [] : [prompt]),
+    ];
   }
   throw new Error(`CLI '${cliId}' has no enforceable worker capability profile.`);
 }
@@ -282,6 +289,18 @@ export async function buildWorkerLaunch(options: LaunchOptions): Promise<WorkerL
   const cliId = options.cliId as keyof typeof PROVIDER;
   const cwd = path.resolve(options.cwd);
   const scopeRoot = path.resolve(options.scopeRoot);
+  const env = allowlistedEnv(cliId, options.env ?? process.env);
+  if (cliId === "codex") {
+    if (!env.OPENAI_API_KEY && !env.CODEX_ACCESS_TOKEN && !codexLoginAuth()) {
+      throw new Error("No Codex credential is available. Run `codex login`, then retry.");
+    }
+    return {
+      command: options.binPath,
+      args: workerCliArgs(cliId, options.args, capabilities),
+      cwd,
+      env,
+    };
+  }
   let cliRuntimeRoots = [options.binPath];
   try {
     const realBin = fs.realpathSync(options.binPath);
@@ -291,7 +310,6 @@ export async function buildWorkerLaunch(options: LaunchOptions): Promise<WorkerL
   }
   const readRoots = [...new Set([...options.readRoots, ...cliRuntimeRoots].map((root) => path.resolve(root)))];
   const writeRoots = [...new Set(options.writeRoots.map((root) => path.resolve(root)))];
-  const env = allowlistedEnv(cliId, options.env ?? process.env);
   if (!PROVIDER[cliId].env.some((key) => env[key])) {
     throw new Error(`No sandbox-safe credential is available for ${cliId}. Configure a provider API/OAuth token in the server environment; CLI login files are intentionally inaccessible.`);
   }
