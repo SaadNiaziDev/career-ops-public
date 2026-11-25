@@ -43,7 +43,9 @@ export function detectAts(rawUrl: string): { ats: Ats; slug: string } | null {
   const host = u.hostname.toLowerCase();
   const first = u.pathname.split("/").filter(Boolean)[0] ?? "";
   if (/(^|\.)greenhouse\.io$/.test(host)) {
-    const slug = u.searchParams.get("for") || first;
+    // API form: boards-api.greenhouse.io/v1/boards/<slug>/jobs
+    const api = host === "boards-api.greenhouse.io" ? /^\/v1\/boards\/([^/]+)/.exec(u.pathname)?.[1] : undefined;
+    const slug = api || u.searchParams.get("for") || first;
     return slug && slug !== "embed" ? { ats: "greenhouse", slug } : null;
   }
   if (/^jobs\.(eu\.)?lever\.co$/.test(host) && first) return { ats: "lever", slug: first };

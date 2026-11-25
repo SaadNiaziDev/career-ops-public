@@ -10,6 +10,7 @@ import { addJob, listJobs, setDismissed } from "../src/lib/search/jobs.ts";
 test("careers URLs map to supported job feeds", () => {
   assert.deepEqual(detectAts("https://boards.greenhouse.io/anthropic"), { ats: "greenhouse", slug: "anthropic" });
   assert.deepEqual(detectAts("https://job-boards.greenhouse.io/embed/job_board?for=stripe"), { ats: "greenhouse", slug: "stripe" });
+  assert.deepEqual(detectAts("https://boards-api.greenhouse.io/v1/boards/moniepoint/jobs"), { ats: "greenhouse", slug: "moniepoint" });
   assert.deepEqual(detectAts("https://jobs.lever.co/ninjavan"), { ats: "lever", slug: "ninjavan" });
   assert.deepEqual(detectAts("https://jobs.ashbyhq.com/openai/123"), { ats: "ashby", slug: "openai" });
   assert.deepEqual(detectAts("https://apply.workable.com/pavago/"), { ats: "workable", slug: "pavago" });
