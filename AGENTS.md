@@ -20,7 +20,7 @@ npm test
 | `web/src/lib/agent.ts` | The only way AI runs: Claude/Codex headless, no file or shell tools, JSON answers |
 | `web/src/lib/prompts.ts` | Every AI prompt (evaluate, tailor CV, cover letter, outreach + LinkedIn, search) |
 | `web/src/lib/db.ts` | SQLite store `data/career-ops.db` (applications, reports, jobs, events, outreach, settings) |
-| `web/src/lib/search/` | Free job-board scan (Greenhouse, Lever, Ashby, Workable, Breezy, SmartRecruiters, RemoteOK, WWR, HN) and search settings |
+| `web/src/lib/search/` | Free job-board scan (Greenhouse, Lever, Ashby, Workable, Breezy, SmartRecruiters, HN; `skip_sites` drops aggregator links) and search settings |
 | `web/engine/` | CV → HTML → PDF renderer, templates and fonts |
 | `web/tests/` | Node test suite |
 

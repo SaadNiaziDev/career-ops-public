@@ -104,6 +104,7 @@ function SearchCard({ initial }: { initial: SearchSettings }) {
     allow: initial.allow.join("\n"),
     block: initial.block.join("\n"),
     maxAgeDays: initial.maxAgeDays ? String(initial.maxAgeDays) : "",
+    skipSites: initial.skipSites.join("\n"),
   }));
   const [boards, setBoards] = useState(initial.boards);
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
@@ -124,6 +125,7 @@ function SearchCard({ initial }: { initial: SearchSettings }) {
         allow: lines(form.allow),
         block: lines(form.block),
         maxAgeDays: form.maxAgeDays ? Number(form.maxAgeDays) : 0,
+        skipSites: lines(form.skipSites),
         boards: Object.fromEntries(boards.map((b) => [b.id, b.enabled])),
       });
       setState("saved");
@@ -158,6 +160,7 @@ function SearchCard({ initial }: { initial: SearchSettings }) {
         {field("alwaysAllow", "Locations always OK", "Your home country or city. Always kept.")}
         {field("allow", "Other allowed locations", "e.g. Remote, Worldwide. \"Remote - US\" is not kept unless US is listed.")}
         {field("block", "Blocked locations", "Never kept unless also in Always OK.")}
+        {field("skipSites", "Sites to skip", "Aggregators that re-post scraped jobs, e.g. remoteok.com. Their links are never kept.")}
         <div className="settings-field">
           <span>Ignore postings older than</span>
           <div className="settings-row">

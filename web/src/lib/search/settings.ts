@@ -21,6 +21,7 @@ export type SearchSettings = {
   allow: string[];
   block: string[];
   maxAgeDays: number | null;
+  skipSites: string[];
   boards: SearchBoard[];
   companies: SearchCompany[];
 };
@@ -55,6 +56,7 @@ export function readSearchSettings(): SearchSettings {
     allow: strings(location.allow),
     block: strings(location.block),
     maxAgeDays: Number(doc.max_posting_age_days) > 0 ? Number(doc.max_posting_age_days) : null,
+    skipSites: strings(doc.skip_sites),
     boards: (Object.keys(BOARD_LABELS) as Board[]).map((id) => ({
       id,
       label: BOARD_LABELS[id],
@@ -77,6 +79,7 @@ export function updateSearchSettings(patch: SearchSettingsPatch): SearchSettings
   if (patch.alwaysAllow) location.always_allow = cleanList(patch.alwaysAllow);
   if (patch.allow) location.allow = cleanList(patch.allow);
   if (patch.block) location.block = cleanList(patch.block);
+  if (patch.skipSites) doc.skip_sites = cleanList(patch.skipSites.map((d) => d.trim().toLowerCase()));
   doc.title_filter = titles;
   doc.location_filter = location;
   if (patch.maxAgeDays !== undefined) {

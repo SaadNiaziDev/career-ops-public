@@ -6,6 +6,7 @@ import { candidateContext, hasCv } from "@/lib/agent-context";
 import { assembleDedupContext } from "@/lib/core/discover";
 import { searchPrompt } from "@/lib/prompts";
 import { addJob } from "@/lib/search/jobs";
+import { isSkippedSite, readPortals } from "@/lib/search/scan";
 import { untrustedContent } from "@/lib/untrusted-content";
 
 export const runtime = "nodejs";
@@ -24,6 +25,7 @@ export async function POST(req: Request) {
 
   let portals = "";
   try { portals = untrustedContent("portals.yml", fs.readFileSync(path.join(careerOpsRoot(), "portals.yml"), "utf8").slice(0, 30_000)); } catch { /* optional */ }
+  const skipSites = readPortals().skip_sites ?? [];
   const { lines } = assembleDedupContext();
   const prompt = searchPrompt({
     query: untrustedContent("search request", query),
@@ -51,7 +53,7 @@ export async function POST(req: Request) {
         try {
           const o = JSON.parse(m[1]) as Record<string, unknown>;
           const url = String(o.url ?? "");
-          if (!/^https:\/\//i.test(url)) return;
+          if (!/^https:\/\//i.test(url) || isSkippedSite(url, skipSites)) return;
           const job = { url, company: String(o.company ?? "").slice(0, 120), role: String(o.title ?? "").slice(0, 200), location: String(o.location ?? "").slice(0, 160), source: "AI search", kind: String(o.kind ?? "vacancy"), why: String(o.why ?? "").slice(0, 400), postedAt: /^\d{4}-\d{2}-\d{2}$/.test(String(o.postedAt)) ? String(o.postedAt) : undefined };
           if (addJob(job)) { added += 1; send({ type: "job", job }); }
         } catch { /* malformed offer line */ }

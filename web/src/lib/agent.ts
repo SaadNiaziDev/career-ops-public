@@ -84,10 +84,11 @@ export function agentArgs(cliId: string, prompt: string, web = false): string[] 
     ];
   }
   if (cliId === "codex") {
+    // --search is a top-level codex flag; after "exec" the CLI rejects it.
     return [
+      ...(web ? ["--search"] : []),
       "exec", "--json", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules",
       "--sandbox", "read-only",
-      ...(web ? ["--search"] : []),
       prompt,
     ];
   }

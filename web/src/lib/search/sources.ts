@@ -1,4 +1,4 @@
-// Free job feeds (no AI, no login): company ATS boards and remote job boards.
+// Free job feeds (no AI, no login): company ATS boards and the HN hiring thread.
 // Each source returns plain hits; filtering and saving happen in scan.ts.
 
 export type Hit = {
@@ -15,8 +15,10 @@ export type Ats = "greenhouse" | "lever" | "ashby" | "workable" | "breezy" | "sm
 export const ATS_LABELS: Record<Ats, string> = {
   greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", workable: "Workable", breezy: "Breezy", smartrecruiters: "SmartRecruiters",
 };
-export type Board = "remoteok" | "weworkremotely" | "hackernews";
-export const BOARD_LABELS: Record<Board, string> = { remoteok: "RemoteOK", weworkremotely: "We Work Remotely", hackernews: "HN Who's Hiring" };
+// Remote aggregators (RemoteOK, We Work Remotely, …) mostly re-post roles scraped from
+// other sites, so only HN is scanned; portals.yml skip_sites drops their links everywhere.
+export type Board = "hackernews";
+export const BOARD_LABELS: Record<Board, string> = { hackernews: "HN Who's Hiring" };
 
 const UA = "career-ops (local job search)";
 
@@ -111,20 +113,7 @@ export async function fetchAts(ats: Ats, slug: string, company: string): Promise
   }
 }
 
-export async function fetchBoard(board: Board): Promise<Hit[]> {
-  if (board === "remoteok") {
-    const d = await json<{ url?: string; position?: string; company?: string; location?: string; epoch?: number; description?: string }[]>("https://remoteok.com/api");
-    return d.filter((j) => j.position && j.url).map((j) => ({ url: j.url!, title: j.position!.trim(), company: j.company ?? "", location: j.location || "Remote", postedAt: j.epoch ? j.epoch * 1000 : undefined, description: j.description ? strip(j.description) : undefined }));
-  }
-  if (board === "weworkremotely") {
-    const xml = await (await get("https://weworkremotely.com/remote-jobs.rss")).text();
-    const tag = (item: string, name: string) => strip(item.match(new RegExp(`<${name}>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</${name}>`))?.[1] ?? "");
-    return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => {
-      const raw = tag(m[1], "title");
-      const i = raw.indexOf(":");
-      return { url: tag(m[1], "link"), company: i > 0 ? raw.slice(0, i).trim() : "", title: i > 0 ? raw.slice(i + 1).trim() : raw, location: tag(m[1], "region") || "Remote", postedAt: ms(tag(m[1], "pubDate")) };
-    }).filter((h) => h.url && h.title);
-  }
+export async function fetchBoard(_board: Board): Promise<Hit[]> {
   // HN "Ask HN: Who is hiring?" — newest thread, one hit per top-level comment.
   const search = await json<{ hits?: { objectID: string; title?: string }[] }>("https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=5");
   const thread = (search.hits ?? []).find((h) => /who is hiring/i.test(h.title ?? ""));

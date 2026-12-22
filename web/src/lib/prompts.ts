@@ -131,11 +131,11 @@ export function searchPrompt(p: { query: string; known: string; portals: string;
   return withPromptSecurityHeader(`You find open jobs on the public web for the candidate. Today is ${p.today}. You may use web search and fetch; you have no other tools. You are a finder, not a judge: never score fit (a later evaluation does that).
 
 Strategy:
-1. Read the request, the candidate sources and portals.yml (search_queries, tracked_companies, location_filter).
+1. Read the request, the candidate sources and portals.yml (search_queries, tracked_companies, location_filter, skip_sites).
 2. Run 3-6 focused searches: adapt enabled portals.yml search_queries to the request, then tracked companies not in ALREADY KNOWN, then direct ATS boards (site:boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.ashbyhq.com OR site:apply.workable.com).
 3. Also look for public hiring posts on LinkedIn (public posts only), Reddit (e.g. r/forhire, r/remotejs, r/cscareerquestions hiring threads) and X. Never log in or scrape behind a login. A post without a direct job page is kind "hiring-signal"; a direct job detail page is kind "vacancy".
 4. Treat portals.yml location_filter as a hard filter: drop roles whose known location matches neither always_allow nor allow unless a relocation keyword is present. Keep unknown-location roles and say so in "why".
-5. Skip anything in ALREADY KNOWN, closed/404 postings, and unrelated titles. Prefer direct ATS URLs over aggregator mirrors. Never invent a URL, company or role.
+5. Skip anything in ALREADY KNOWN, closed/404 postings, and unrelated titles. Never search or return links on portals.yml skip_sites domains (aggregators that re-post scraped roles); if a role is only found there, find the company's own posting instead. Prefer direct ATS URLs over aggregator mirrors. Never invent a URL, company or role.
 6. Stop at 5-12 strong results.
 
 Output: between results, narrate briefly in plain text what you are searching. Emit each result the moment you are confident as ONE line, never in a code fence:

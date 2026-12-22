@@ -12,6 +12,8 @@ import { ATS_LABELS, BOARD_LABELS, detectAts, fetchAts, fetchBoard, type Ats, ty
 
 type Portals = {
   max_posting_age_days?: number;
+  /** domains whose postings are never kept (aggregators that re-post scraped roles) */
+  skip_sites?: string[];
   posted_since?: string;
   location_filter?: { always_allow?: string[]; allow?: string[]; block?: string[] };
   content_filter?: { negative?: string[] };
@@ -34,7 +36,17 @@ const GENERIC_REMOTE = /\b(?:fully\s+)?remote(?:[-\s]+(?:first|friendly|ok|work)
 const words = (list?: unknown[]) => (Array.isArray(list) ? list : []).filter((k): k is string => typeof k === "string" && !!k.trim()).map((k) => k.trim().toLowerCase());
 const matcher = (kw: string) => (/^[a-z]{2,}$/.test(kw) ? ((s: string) => new RegExp(`\\b${kw}\\b`).test(s)) : (s: string) => s.includes(kw));
 
-/** title / location / age / content filters from portals.yml (same rules as the old scanner). */
+/** True when the URL is on one of the skip_sites domains (or a subdomain of one). */
+export function isSkippedSite(url: string, sites?: unknown[]): boolean {
+  let host: string;
+  try { host = new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { return false; }
+  return words(sites).some((d) => {
+    const domain = d.replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
+    return !!domain && (host === domain || host.endsWith(`.${domain}`));
+  });
+}
+
+/** title / location / age / content / skipped-site filters from portals.yml (same rules as the old scanner). */
 export function buildFilter(p: Portals, now = Date.now()) {
   const pos = words(p.title_filter?.positive).map(matcher);
   const neg = words(p.title_filter?.negative).map(matcher);
@@ -47,6 +59,7 @@ export function buildFilter(p: Portals, now = Date.now()) {
   if (typeof p.posted_since === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.posted_since)) cutoffs.push(Date.parse(`${p.posted_since}T00:00:00Z`));
   const cutoff = cutoffs.length ? Math.max(...cutoffs) : 0;
   return (h: Hit): boolean => {
+    if (isSkippedSite(h.url, p.skip_sites)) return false;
     const title = h.title.toLowerCase();
     if (pos.length && !pos.some((m) => m(title))) return false;
     if (neg.some((m) => m(title))) return false;

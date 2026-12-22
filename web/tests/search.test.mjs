@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { detectAts } from "../src/lib/search/sources.ts";
-import { buildFilter, saveHits } from "../src/lib/search/scan.ts";
+import { buildFilter, isSkippedSite, saveHits } from "../src/lib/search/scan.ts";
 import { addJob, listJobs, setDismissed } from "../src/lib/search/jobs.ts";
 
 test("careers URLs map to supported job feeds", () => {
@@ -57,4 +57,15 @@ test("scan results enter the inbox once; dismissed and AI-found jobs behave", (t
   assert.equal(addJob({ url: "https://example.com/careers/2", company: "Beta", role: "Dev", source: "AI search", why: "React + remote" }), true);
   assert.equal(addJob({ url: "https://example.com/careers/2", company: "Beta", role: "Dev", source: "AI search" }), false);
   assert.equal(listJobs().find((j) => j.company === "Beta").why, "React + remote");
+});
+
+test("skip_sites drops aggregator links, including subdomains", () => {
+  const keep = buildFilter({ skip_sites: ["remoteok.com", "https://www.weworkremotely.com/"] });
+  const hit = (url) => ({ url, company: "C", title: "Engineer", location: "Remote" });
+  assert.equal(keep(hit("https://remoteok.com/remote-jobs/123")), false);
+  assert.equal(keep(hit("https://www.weworkremotely.com/remote-jobs/x")), false);
+  assert.equal(keep(hit("https://jobs.remoteok.com/1")), false);
+  assert.equal(keep(hit("https://notremoteok.com/1")), true);
+  assert.equal(keep(hit("https://jobs.lever.co/acme/1")), true);
+  assert.equal(isSkippedSite("not a url", ["remoteok.com"]), false);
 });

@@ -17,7 +17,8 @@ test("agents get no local tools; only web tasks get web search", () => {
   const codex = agentArgs("codex", "hi");
   assert.equal(codex[codex.indexOf("--sandbox") + 1], "read-only");
   assert.ok(!codex.includes("--search"));
-  assert.ok(agentArgs("codex", "hi", true).includes("--search"));
+  const web = agentArgs("codex", "hi", true);
+  assert.ok(web.indexOf("--search") >= 0 && web.indexOf("--search") < web.indexOf("exec"), "--search is a top-level flag, before exec");
   assert.equal(codex.at(-1), "hi");
   assert.throws(() => agentArgs("cursor", "hi"), /Unsupported/);
 });
